@@ -1,0 +1,239 @@
+
+@startuml HR_Core_Database
+' ==========================================
+' HR-CORE DATABASE DESIGN
+' PostgreSQL Relational Database
+' Authentication + RBAC + HR + Payroll
+' ==========================================
+
+!theme plain
+hide circle
+skinparam linetype ortho
+skinparam entity {
+    BackgroundColor #F8FAFC
+    BorderColor #475569
+    FontColor #0F172A
+}
+skinparam package {
+    BorderColor #94A3B8
+    BackgroundColor #F1F5F9
+}
+
+title HR-Core - Enterprise HR & Payroll Database
+
+' ==========================================
+' A. AUTHENTICATION AND RBAC
+' ==========================================
+
+package "A. Authentication & Role-Based Access Control" {
+
+    entity "organizations" as organizations {
+        * id : UUID <<PK>>
+        --
+        * organization_name : VARCHAR(200)
+        * organization_slug : VARCHAR(100)
+        organization_email : VARCHAR(255)
+        phone_number : VARCHAR(30)
+        address : TEXT
+        * subscription_status : VARCHAR(30)
+        * created_at : TIMESTAMPTZ
+        updated_at : TIMESTAMPTZ
+    }
+
+    entity "users" as users {
+        * id : UUID <<PK>>
+        --
+        * organization_id : UUID <<FK>>
+        * full_name : VARCHAR(200)
+        * email : VARCHAR(255)
+        * password_hash : TEXT
+        phone_number : VARCHAR(30)
+        avatar_url : TEXT
+        * account_status : VARCHAR(30)
+        email_verified_at : TIMESTAMPTZ
+        last_login_at : TIMESTAMPTZ
+        * created_at : TIMESTAMPTZ
+        updated_at : TIMESTAMPTZ
+    }
+
+    entity "roles" as roles {
+        * id : UUID <<PK>>
+        --
+        * organization_id : UUID <<FK>>
+        * role_name : VARCHAR(100)
+        * role_code : VARCHAR(100)
+        description : TEXT
+        * created_at : TIMESTAMPTZ
+    }
+
+    entity "permissions" as permissions {
+        * id : UUID <<PK>>
+        --
+        * permission_name : VARCHAR(150)
+        * permission_code : VARCHAR(150)
+        module_name : VARCHAR(100)
+        description : TEXT
+        * created_at : TIMESTAMPTZ
+    }
+
+    entity "user_roles" as user_roles {
+        * user_id : UUID <<PK, FK>>
+        * role_id : UUID <<PK, FK>>
+        --
+        assigned_at : TIMESTAMPTZ
+        assigned_by : UUID <<FK>>
+    }
+
+    entity "role_permissions" as role_permissions {
+        * role_id : UUID <<PK, FK>>
+        * permission_id : UUID <<PK, FK>>
+        --
+        granted_at : TIMESTAMPTZ
+    }
+}
+
+' ==========================================
+' B. HUMAN RESOURCE MANAGEMENT
+' ==========================================
+
+package "B. Human Resource Management" {
+
+    entity "departments" as departments {
+        * id : UUID <<PK>>
+        --
+        * organization_id : UUID <<FK>>
+        * department_name : VARCHAR(150)
+        department_code : VARCHAR(50)
+        description : TEXT
+        created_at : TIMESTAMPTZ
+        updated_at : TIMESTAMPTZ
+    }
+
+    entity "employees" as employees {
+        * id : UUID <<PK>>
+        --
+        * organization_id : UUID <<FK>>
+        user_id : UUID <<FK>>
+        department_id : UUID <<FK>>
+        manager_id : UUID <<FK>>
+        * employee_number : VARCHAR(50)
+        * first_name : VARCHAR(100)
+        last_name : VARCHAR(100)
+        work_email : VARCHAR(255)
+        phone_number : VARCHAR(30)
+        job_title : VARCHAR(150)
+        employment_type : VARCHAR(50)
+        employment_status : VARCHAR(30)
+        hire_date : DATE
+        termination_date : DATE
+        base_salary : NUMERIC(14,2)
+        currency_code : CHAR(3)
+        created_at : TIMESTAMPTZ
+        updated_at : TIMESTAMPTZ
+    }
+}
+
+' ==========================================
+' C. PAYROLL MANAGEMENT
+' ==========================================
+
+package "C. Payroll Management" {
+
+    entity "pay_periods" as pay_periods {
+        * id : UUID <<PK>>
+        --
+        * organization_id : UUID <<FK>>
+        * period_name : VARCHAR(100)
+        * start_date : DATE
+        * end_date : DATE
+        payment_date : DATE
+        * payroll_status : VARCHAR(30)
+        created_by : UUID <<FK>>
+        created_at : TIMESTAMPTZ
+        updated_at : TIMESTAMPTZ
+    }
+
+    entity "payroll_milestones" as payroll_milestones {
+        * id : UUID <<PK>>
+        --
+        * organization_id : UUID <<FK>>
+        * pay_period_id : UUID <<FK>>
+        * milestone_name : VARCHAR(150)
+        description : TEXT
+        sequence_number : INTEGER
+        due_date : TIMESTAMPTZ
+        completed_at : TIMESTAMPTZ
+        * milestone_status : VARCHAR(30)
+        assigned_to : UUID <<FK>>
+        created_by : UUID <<FK>>
+        created_at : TIMESTAMPTZ
+        updated_at : TIMESTAMPTZ
+    }
+
+    entity "payslips" as payslips {
+        * id : UUID <<PK>>
+        --
+        * organization_id : UUID <<FK>>
+        * employee_id : UUID <<FK>>
+        * pay_period_id : UUID <<FK>>
+        * payslip_number : VARCHAR(100)
+        * gross_salary : NUMERIC(14,2)
+        * total_deductions : NUMERIC(14,2)
+        * net_salary : NUMERIC(14,2)
+        currency_code : CHAR(3)
+        * payslip_status : VARCHAR(30)
+        generated_at : TIMESTAMPTZ
+        paid_at : TIMESTAMPTZ
+        created_at : TIMESTAMPTZ
+        updated_at : TIMESTAMPTZ
+    }
+
+    entity "payslip_items" as payslip_items {
+        * id : UUID <<PK>>
+        --
+        * payslip_id : UUID <<FK>>
+        * item_type : VARCHAR(30)
+        * item_name : VARCHAR(150)
+        description : TEXT
+        * amount : NUMERIC(14,2)
+        created_at : TIMESTAMPTZ
+    }
+}
+
+' ==========================================
+' RELATIONSHIPS
+' ==========================================
+
+' Enterprise relationships
+organizations ||--o{ users : owns
+organizations ||--o{ roles : defines
+organizations ||--o{ departments : contains
+organizations ||--o{ employees : employs
+organizations ||--o{ pay_periods : manages
+organizations ||--o{ payroll_milestones : tracks
+organizations ||--o{ payslips : generates
+
+' RBAC relationships
+users ||--o{ user_roles : assigned
+roles ||--o{ user_roles : contains
+roles ||--o{ role_permissions : grants
+permissions ||--o{ role_permissions : defines
+
+users |o--o{ user_roles : assigned_by
+
+' HR relationships
+departments ||--o{ employees : organizes
+users |o--o| employees : linked_account
+employees |o--o{ employees : manages
+
+' Payroll relationships
+pay_periods ||--o{ payroll_milestones : contains
+pay_periods ||--o{ payslips : produces
+employees ||--o{ payslips : receives
+payslips ||--o{ payslip_items : contains
+
+users |o--o{ pay_periods : created_by
+users |o--o{ payroll_milestones : assigned_to
+users |o--o{ payroll_milestones : created_by
+
+@enduml
