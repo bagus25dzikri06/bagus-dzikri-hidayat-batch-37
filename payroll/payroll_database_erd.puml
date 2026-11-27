@@ -1,0 +1,357 @@
+@startuml Payroll_Database_ERD
+' PostgreSQL ERD generated from seed(1).sql
+' PK = Primary Key, FK = Foreign Key, UK = Unique Key
+hide methods
+hide stereotypes
+skinparam linetype ortho
+skinparam packageStyle rectangle
+skinparam shadowing false
+skinparam entity {
+  BackgroundColor White
+  BorderColor #455A64
+  FontColor #263238
+}
+
+package "hr" {
+  entity "departments" as departments {
+    * department_id : INTEGER <<PK>>
+    --
+    department_name : VARCHAR(30) <<NOT NULL>>
+  }
+
+  entity "employees" as employees {
+    * employee_id : INTEGER <<PK>>
+    --
+    first_name : VARCHAR(20)
+    last_name : VARCHAR(25) <<NOT NULL>>
+    email : VARCHAR(100) <<NOT NULL>>
+    department_id : INTEGER <<FK, NULL>>
+    salary : NUMERIC(8,2) <<NOT NULL>>
+    employment_status : VARCHAR(20) <<NOT NULL>>
+    employment_type : VARCHAR(20) <<NOT NULL>>
+    created_at : TIMESTAMP <<NOT NULL>>
+    updated_at : TIMESTAMP <<NOT NULL>>
+  }
+}
+
+package "saga" {
+  entity "task_definitions" as task_definitions {
+    * task_def_id : UUID <<PK>>
+    --
+    domain_context : VARCHAR(50) <<NOT NULL>>
+    task_code : VARCHAR(50) <<NOT NULL>>
+    task_name : VARCHAR(100) <<NOT NULL>>
+    sequence_order : INTEGER <<NOT NULL>>
+    task_type : VARCHAR(20) <<NOT NULL>>
+    assigned_role : VARCHAR(50)
+    trigger_event : VARCHAR(100)
+    completion_eventvarchar : VARCHAR(100)
+    timeout_hours : INTEGER
+    is_required : BOOLEAN
+    can_skip : BOOLEAN
+    retry_count : INTEGER
+    is_active : BOOLEAN
+    created_at : TIMESTAMP <<NOT NULL>>
+    .. UK(domain_context, task_code) ..
+  }
+
+  entity "saga_instances" as saga_instances {
+    * saga_id : UUID <<PK>>
+    --
+    domain_context : VARCHAR(50) <<NOT NULL>>
+    reference_id : VARCHAR(100) <<NOT NULL>>
+    status : VARCHAR(20) <<NOT NULL>>
+    current_step_code : VARCHAR(50)
+    created_at : TIMESTAMP <<NOT NULL>>
+    updated_at : TIMESTAMP <<NOT NULL>>
+    .. UK(domain_context, reference_id) ..
+  }
+
+  entity "saga_tasks" as saga_tasks {
+    * task_id : UUID <<PK>>
+    --
+    saga_id : UUID <<FK, NOT NULL>>
+    task_name : VARCHAR(100) <<NOT NULL>>
+    status : VARCHAR(20) <<NOT NULL>>
+    assigned_to_emp_id : INTEGER <<FK, NULL>>
+    started_at : TIMESTAMP
+    completed_at : TIMESTAMP
+    due_date : TIMESTAMP
+    input_payload : JSONB
+    output_payload : JSONB
+    error_message : TEXT
+    retry_count : INTEGER <<NOT NULL>>
+    last_attempt_at : TIMESTAMP
+    created_at : TIMESTAMP <<NOT NULL>>
+    .. UK(saga_id, task_name) ..
+  }
+
+  entity "saga_task_attempts" as saga_task_attempts {
+    * attempt_id : UUID <<PK>>
+    --
+    task_id : UUID <<FK, NOT NULL>>
+    attempt_no : INTEGER <<NOT NULL>>
+    status : VARCHAR(20) <<NOT NULL>>
+    request_payload : JSONB
+    response_payload : JSONB
+    http_status : INTEGER
+    error_message : TEXT
+    started_at : TIMESTAMP <<NOT NULL>>
+    finished_at : TIMESTAMP
+    created_at : TIMESTAMP <<NOT NULL>>
+    .. UK(task_id, attempt_no) ..
+  }
+
+  entity "kafka_outbox_events" as kafka_outbox_events {
+    * event_id : UUID <<PK>>
+    --
+    saga_id : UUID <<FK, NOT NULL>>
+    task_id : UUID <<FK, NULL>>
+    aggregate_type : VARCHAR(50) <<NOT NULL>>
+    event_type : VARCHAR(100) <<NOT NULL>>
+    payload : JSONB <<NOT NULL>>
+    status : VARCHAR(20) <<NOT NULL>>
+    created_at : TIMESTAMP <<NOT NULL>>
+    processed_at : TIMESTAMP
+    .. UK(task_id, event_type) ..
+  }
+}
+
+package "finance" {
+  entity "attendances" as attendances {
+    * attendance_id : SERIAL <<PK>>
+    --
+    employee_id : INTEGER <<FK, NOT NULL>>
+    attendance_date : DATE <<NOT NULL>>
+    check_in : TIMESTAMP
+    check_out : TIMESTAMP
+    status : VARCHAR(20)
+    notes : VARCHAR(255)
+    created_at : TIMESTAMP <<NOT NULL>>
+    .. UK(employee_id, attendance_date) ..
+  }
+
+  entity "overtime" as overtime {
+    * overtime_id : SERIAL <<PK>>
+    --
+    employee_id : INTEGER <<FK, NOT NULL>>
+    overtime_date : DATE <<NOT NULL>>
+    hours : NUMERIC(4,2) <<NOT NULL>>
+    reason : VARCHAR(255)
+    status : VARCHAR(20)
+    approved_by : INTEGER <<FK, NULL>>
+    created_at : TIMESTAMP <<NOT NULL>>
+  }
+
+  entity "business_trip" as business_trip {
+    * trip_id : SERIAL <<PK>>
+    --
+    employee_id : INTEGER <<FK, NOT NULL>>
+    destination : VARCHAR(100) <<NOT NULL>>
+    start_date : DATE <<NOT NULL>>
+    end_date : DATE <<NOT NULL>>
+    purpose : VARCHAR(255)
+    total_budget : NUMERIC(12,2)
+    status : VARCHAR(20)
+    created_at : TIMESTAMP <<NOT NULL>>
+  }
+
+  entity "payroll_runs" as payroll_runs {
+    * run_id : UUID <<PK>>
+    --
+    run_code : VARCHAR(30) <<NOT NULL, UK>>
+    period_month : SMALLINT <<NOT NULL>>
+    period_year : INTEGER <<NOT NULL>>
+    description : VARCHAR(255)
+    department_id : INTEGER <<FK, NULL>>
+    run_type : VARCHAR(20) <<NOT NULL>>
+    status : VARCHAR(20) <<NOT NULL>>
+    total_employees : INTEGER
+    total_gross : NUMERIC(18,2)
+    total_deduction : NUMERIC(18,2)
+    total_net : NUMERIC(18,2)
+    total_paid : INTEGER
+    saga_id : UUID <<FK, NULL>>
+    started_at : TIMESTAMP
+    completed_at : TIMESTAMP
+    approved_at : TIMESTAMP
+    paid_at : TIMESTAMP
+    generated_by : INTEGER <<FK, NOT NULL>>
+    approved_by : INTEGER <<FK, NULL>>
+    cancelled_by : INTEGER
+    cancel_reason : TEXT
+    notes : TEXT
+    created_at : TIMESTAMP <<NOT NULL>>
+    updated_at : TIMESTAMP <<NOT NULL>>
+    .. UK(period_month, period_year, run_type, department_id) ..
+  }
+
+  entity "payroll_history" as payroll_history {
+    * payroll_id : SERIAL <<PK>>
+    --
+    employee_id : INTEGER <<FK, NOT NULL>>
+    run_id : UUID <<FK, NULL>>
+    period_month : SMALLINT <<NOT NULL>>
+    period_year : INTEGER <<NOT NULL>>
+    base_salary : NUMERIC(12,2) <<NOT NULL>>
+    total_allowance : NUMERIC(12,2)
+    total_deduction : NUMERIC(12,2)
+    net_salary : NUMERIC(12,2) <<NOT NULL>>
+    payment_date : DATE
+    status : VARCHAR(20)
+    created_at : TIMESTAMP <<NOT NULL>>
+    updated_at : TIMESTAMP <<NOT NULL>>
+    .. UK(employee_id, period_month, period_year) ..
+  }
+
+  entity "payroll_details" as payroll_details {
+    * detail_id : SERIAL <<PK>>
+    --
+    payroll_id : INTEGER <<FK, NOT NULL>>
+    component_name : VARCHAR(100) <<NOT NULL>>
+    amount : NUMERIC(12,2) <<NOT NULL>>
+    component_type : VARCHAR(20) <<NOT NULL>>
+    description : VARCHAR(255)
+  }
+
+  entity "employee_bank_accounts" as employee_bank_accounts {
+    * account_id : SERIAL <<PK>>
+    --
+    employee_id : INTEGER <<FK, NOT NULL>>
+    bank_code : VARCHAR(10) <<NOT NULL>>
+    bank_name : VARCHAR(100)
+    account_no : VARCHAR(34) <<NOT NULL>>
+    account_name : VARCHAR(150) <<NOT NULL>>
+    is_primary : BOOLEAN <<NOT NULL>>
+    is_active : BOOLEAN <<NOT NULL>>
+    verified_at : TIMESTAMP
+    created_at : TIMESTAMP <<NOT NULL>>
+    updated_at : TIMESTAMP <<NOT NULL>>
+  }
+
+  entity "company_disbursement_accounts" as company_disbursement_accounts {
+    * account_id : SERIAL <<PK>>
+    --
+    department_id : INTEGER <<FK, NULL>>
+    bank_code : VARCHAR(10) <<NOT NULL>>
+    account_no : VARCHAR(34) <<NOT NULL>>
+    account_name : VARCHAR(150) <<NOT NULL>>
+    is_default : BOOLEAN <<NOT NULL>>
+    is_active : BOOLEAN <<NOT NULL>>
+    created_at : TIMESTAMP <<NOT NULL>>
+    updated_at : TIMESTAMP <<NOT NULL>>
+  }
+
+  entity "bank_api_credentials" as bank_api_credentials {
+    * credential_id : UUID <<PK>>
+    --
+    provider_name : VARCHAR(100) <<NOT NULL, UK>>
+    base_url : VARCHAR(255) <<NOT NULL>>
+    client_key : VARCHAR(100) <<NOT NULL>>
+    client_secret_encrypted : TEXT <<NOT NULL>>
+    webhook_signing_secret : TEXT <<NOT NULL>>
+    is_active : BOOLEAN <<NOT NULL>>
+    created_at : TIMESTAMP <<NOT NULL>>
+    updated_at : TIMESTAMP <<NOT NULL>>
+  }
+
+  entity "payroll_transfer_batches" as payroll_transfer_batches {
+    * transfer_batch_id : UUID <<PK>>
+    --
+    run_id : UUID <<FK, NOT NULL>>
+    saga_id : UUID <<FK, NULL>>
+    external_ref_no : VARCHAR(100) <<NOT NULL, UK>>
+    bank_batch_id : UUID
+    source_account_no : VARCHAR(34) <<NOT NULL>>
+    file_checksum : VARCHAR(128)
+    total_records : INTEGER <<NOT NULL>>
+    total_amount : NUMERIC(18,2) <<NOT NULL>>
+    success_records : INTEGER <<NOT NULL>>
+    failed_records : INTEGER <<NOT NULL>>
+    status : VARCHAR(20) <<NOT NULL>>
+    failure_reason : TEXT
+    sent_at : TIMESTAMP
+    last_status_check_at : TIMESTAMP
+    completed_at : TIMESTAMP
+    created_at : TIMESTAMP <<NOT NULL>>
+    updated_at : TIMESTAMP <<NOT NULL>>
+  }
+
+  entity "payroll_transfer_details" as payroll_transfer_details {
+    * transfer_detail_id : UUID <<PK>>
+    --
+    transfer_batch_id : UUID <<FK, NOT NULL>>
+    payroll_id : INTEGER <<FK, NOT NULL>>
+    employee_id : INTEGER <<FK, NOT NULL>>
+    dest_bank_code : VARCHAR(10) <<NOT NULL>>
+    dest_account_no : VARCHAR(34) <<NOT NULL>>
+    dest_account_name : VARCHAR(150)
+    amount : NUMERIC(18,2) <<NOT NULL>>
+    status : VARCHAR(20) <<NOT NULL>>
+    response_code : VARCHAR(20)
+    response_message : VARCHAR(255)
+    bank_transaction_ref : VARCHAR(100)
+    processed_at : TIMESTAMP
+    created_at : TIMESTAMP <<NOT NULL>>
+    updated_at : TIMESTAMP <<NOT NULL>>
+    .. UK(transfer_batch_id, payroll_id) ..
+  }
+
+  entity "inbound_webhook_log" as inbound_webhook_log {
+    * webhook_log_id : UUID <<PK>>
+    --
+    transfer_batch_id : UUID <<FK, NULL>>
+    external_event_id : VARCHAR(150) <<NOT NULL, UK>>
+    event_type : VARCHAR(100) <<NOT NULL>>
+    payload : JSONB <<NOT NULL>>
+    signature_received : VARCHAR(255) <<NOT NULL>>
+    is_signature_valid : BOOLEAN <<NOT NULL>>
+    processing_status : VARCHAR(20) <<NOT NULL>>
+    error_message : TEXT
+    received_at : TIMESTAMP <<NOT NULL>>
+    processed_at : TIMESTAMP
+  }
+}
+
+' Relationships: HR
+ departments |o--o{ employees : department_id
+
+' Relationships: Saga orchestration
+ saga_instances ||--o{ saga_tasks : saga_id
+ employees |o--o{ saga_tasks : assigned_to_emp_id
+ saga_tasks ||--o{ saga_task_attempts : task_id
+ saga_instances ||--o{ kafka_outbox_events : saga_id
+ saga_tasks |o--o{ kafka_outbox_events : task_id
+
+' Relationships: Finance / HR
+ employees ||--o{ attendances : employee_id
+ employees ||--o{ overtime : employee_id
+ employees |o--o{ overtime : approved_by
+ employees ||--o{ business_trip : employee_id
+ departments |o--o{ payroll_runs : department_id
+ saga_instances |o--o{ payroll_runs : saga_id
+ employees ||--o{ payroll_runs : generated_by
+ employees |o--o{ payroll_runs : approved_by
+ employees ||--o{ payroll_history : employee_id
+ payroll_runs |o--o{ payroll_history : run_id
+ payroll_history ||--o{ payroll_details : payroll_id
+ employees ||--o{ employee_bank_accounts : employee_id
+ departments |o--o{ company_disbursement_accounts : department_id
+ payroll_runs ||--o{ payroll_transfer_batches : run_id
+ saga_instances |o--o{ payroll_transfer_batches : saga_id
+ payroll_transfer_batches ||--o{ payroll_transfer_details : transfer_batch_id
+ payroll_history ||--o{ payroll_transfer_details : payroll_id
+ employees ||--o{ payroll_transfer_details : employee_id
+ payroll_transfer_batches |o--o{ inbound_webhook_log : transfer_batch_id
+
+legend right
+  |= Marker |= Meaning |
+  | <<PK>> | Primary key |
+  | <<FK>> | Foreign key |
+  | <<UK>> | Unique constraint |
+  | ||--o{ | One-to-many |
+  | |o--o{ | Zero-or-one to many |
+  | NULL | Nullable column / optional reference |
+endlegend
+
+@enduml

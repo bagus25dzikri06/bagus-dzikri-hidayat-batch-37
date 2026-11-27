@@ -1,0 +1,111 @@
+@startuml hr-erd
+!theme plain
+hide circle
+skinparam linetype ortho
+skinparam roundcorner 5
+skinparam class {
+    BackgroundColor White
+    BorderColor #1E8449
+    HeaderBackgroundColor #27AE60
+    FontColor Black
+    HeaderFontColor White
+}
+
+title HR Schema ERD (Org Structure & Employees)
+
+package "hr" {
+
+    entity "regions" as regions {
+        * **region_id** : SERIAL <<PK>>
+        --
+        region_name : VARCHAR(25)
+    }
+
+    entity "countries" as countries {
+        * **country_id** : CHAR(2) <<PK>>
+        --
+        country_name : VARCHAR(40)
+        * region_id : INTEGER <<FK>>
+    }
+
+    entity "locations" as locations {
+        * **location_id** : SERIAL <<PK>>
+        --
+        street_address : VARCHAR(40)
+        postal_code : VARCHAR(12)
+        * city : VARCHAR(30)
+        state_province : VARCHAR(25)
+        * country_id : CHAR(2) <<FK>>
+    }
+
+    entity "departments" as departments {
+        * **department_id** : SERIAL <<PK>>
+        --
+        * department_name : VARCHAR(30)
+        location_id : INTEGER <<FK>>
+    }
+
+    entity "jobs" as jobs {
+        * **job_id** : SERIAL <<PK>>
+        --
+        * job_title : VARCHAR(35)
+        min_salary : NUMERIC(15, 2)
+        max_salary : NUMERIC(15, 2)
+    }
+
+    entity "employees" as employees {
+        * **employee_id** : SERIAL <<PK>>
+        --
+        first_name : VARCHAR(25)
+        * last_name : VARCHAR(25)
+        * email : VARCHAR(55) <<UK>>
+        phone_number : VARCHAR(25)
+        * hire_date : DATE
+        * job_id : INTEGER <<FK>>
+        * salary : NUMERIC(15, 2)
+        manager_id : INTEGER <<FK>>
+        department_id : INTEGER <<FK>>
+        * employment_status : VARCHAR(25)
+        * employment_type : VARCHAR(25)
+        termination_date : DATE
+        * created_at : TIMESTAMP
+        * updated_at : TIMESTAMP
+    }
+
+    entity "employee_bank_accounts" as bank_accounts {
+        * **bank_account_id** : SERIAL <<PK>>
+        --
+        * employee_id : INTEGER <<FK>>
+        * bank_name : VARCHAR(50)
+        bank_code : VARCHAR(10)
+        * account_number : VARCHAR(34)
+        * account_holder_name : VARCHAR(100)
+        * is_primary : BOOLEAN
+        * is_verified : BOOLEAN
+        * created_at : TIMESTAMP
+        * updated_at : TIMESTAMP
+    }
+
+    entity "dependents" as dependents {
+        * **dependent_id** : SERIAL <<PK>>
+        --
+        * first_name : VARCHAR(50)
+        * last_name : VARCHAR(50)
+        * relationship : VARCHAR(25)
+        * employee_id : INTEGER <<FK>>
+    }
+}
+
+' Relationships
+regions ||--o{ countries : "contains"
+countries ||--o{ locations : "has"
+locations |o--o{ departments : "hosts"
+
+jobs ||--o{ employees : "defines role"
+departments |o--o{ employees : "employs"
+employees |o--o{ employees : "manages (manager_id)"
+
+employees ||--o{ bank_accounts : "owns"
+employees ||--o{ dependents : "supports"
+
+@enduml

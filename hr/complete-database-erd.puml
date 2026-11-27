@@ -1,0 +1,159 @@
+@startuml complete-database-erd
+!theme plain
+hide circle
+skinparam linetype ortho
+skinparam roundcorner 5
+skinparam packageStyle rectangle
+
+title Complete Database Architecture (hr_db - 20 Tables)
+
+package "account (Auth, RBAC & OAuth2)" #F4F6F7 {
+    entity "users" as users {
+        * **user_id** : UUID <<PK>>
+        --
+        * email : VARCHAR(150) <<UK>>
+        * username : VARCHAR(100) <<UK>>
+    }
+
+    entity "roles" as roles {
+        * **role_id** : UUID <<PK>>
+        --
+        * role_code : VARCHAR(50) <<UK>>
+    }
+
+    entity "user_roles" as user_roles {
+        * **user_id** : UUID <<PK, FK>>
+        * **role_id** : UUID <<PK, FK>>
+    }
+
+    entity "permissions" as permissions {
+        * **permission_id** : UUID <<PK>>
+        --
+        * permission_code : VARCHAR(100) <<UK>>
+    }
+
+    entity "role_permissions" as role_permissions {
+        * **role_id** : UUID <<PK, FK>>
+        * **permission_id** : UUID <<PK, FK>>
+    }
+
+    entity "user_tokens" as user_tokens {
+        * **token_id** : UUID <<PK>>
+        --
+        * user_id : UUID <<FK>>
+    }
+
+    entity "otp_codes" as otp_codes {
+        * **otp_id** : UUID <<PK>>
+        --
+        * user_id : UUID <<FK>>
+    }
+
+    entity "audit_logs" as audit_logs {
+        * **log_id** : UUID <<PK>>
+        --
+        user_id : UUID <<FK>>
+    }
+
+    entity "oauth_providers" as oauth_providers {
+        * **provider_id** : UUID <<PK>>
+        --
+        * provider_code : VARCHAR(30) <<UK>>
+    }
+
+    entity "user_oauth_accounts" as user_oauth_accounts {
+        * **oauth_account_id** : UUID <<PK>>
+        --
+        * user_id : UUID <<FK>>
+        * provider_id : UUID <<FK>>
+    }
+
+    entity "oauth_states" as oauth_states {
+        * **state_id** : UUID <<PK>>
+        --
+        user_id : UUID <<FK>>
+    }
+
+    entity "oauth_clients" as oauth_clients {
+        * **client_id** : UUID <<PK>>
+        --
+        * created_by : UUID <<FK>>
+    }
+}
+
+package "hr (Organization & Employees)" #EAFAF1 {
+    entity "regions" as regions {
+        * **region_id** : SERIAL <<PK>>
+    }
+
+    entity "countries" as countries {
+        * **country_id** : CHAR(2) <<PK>>
+        --
+        * region_id : INTEGER <<FK>>
+    }
+
+    entity "locations" as locations {
+        * **location_id** : SERIAL <<PK>>
+        --
+        * country_id : CHAR(2) <<FK>>
+    }
+
+    entity "departments" as departments {
+        * **department_id** : SERIAL <<PK>>
+        --
+        location_id : INTEGER <<FK>>
+    }
+
+    entity "jobs" as jobs {
+        * **job_id** : SERIAL <<PK>>
+    }
+
+    entity "employees" as employees {
+        * **employee_id** : SERIAL <<PK>>
+        --
+        * email : VARCHAR(55) <<UK>>
+        * job_id : INTEGER <<FK>>
+        manager_id : INTEGER <<FK>>
+        department_id : INTEGER <<FK>>
+    }
+
+    entity "employee_bank_accounts" as bank_accounts {
+        * **bank_account_id** : SERIAL <<PK>>
+        --
+        * employee_id : INTEGER <<FK>>
+    }
+
+    entity "dependents" as dependents {
+        * **dependent_id** : SERIAL <<PK>>
+        --
+        * employee_id : INTEGER <<FK>>
+    }
+}
+
+' Account Relationships
+users ||--o{ user_roles
+roles ||--o{ user_roles
+roles ||--o{ role_permissions
+permissions ||--o{ role_permissions
+users ||--o{ user_tokens
+users ||--o{ otp_codes
+users |o--o{ audit_logs
+users ||--o{ user_oauth_accounts
+oauth_providers ||--o{ user_oauth_accounts
+users |o--o{ oauth_states
+users ||--o{ oauth_clients
+
+' HR Relationships
+regions ||--o{ countries
+countries ||--o{ locations
+locations |o--o{ departments
+jobs ||--o{ employees
+departments |o--o{ employees
+employees |o--o{ employees
+employees ||--o{ bank_accounts
+employees ||--o{ dependents
+
+' Logical Cross-Schema Link (No hard DB FK constraint)
+users .. employees : "logical link (email)"
+
+@enduml

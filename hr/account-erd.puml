@@ -1,0 +1,219 @@
+@startuml account-erd
+!theme plain
+hide circle
+skinparam linetype ortho
+skinparam roundcorner 5
+skinparam class {
+    BackgroundColor White
+    BorderColor #2C3E50
+    HeaderBackgroundColor #34495E
+    FontColor Black
+    HeaderFontColor White
+}
+
+title Account Schema ERD (Auth, RBAC, OAuth2)
+
+package "account" {
+
+    entity "users" as users {
+        * **user_id** : UUID <<PK>>
+        --
+        * username : VARCHAR(100) <<UK>>
+        * email : VARCHAR(150) <<UK>>
+        * password_hash : VARCHAR(255)
+        full_name : VARCHAR(200)
+        phone_number : VARCHAR(20)
+        profile_picture_url : VARCHAR(500)
+        * is_active : BOOLEAN
+        * is_email_verified : BOOLEAN
+        email_verified_at : TIMESTAMP
+        * failed_attempts : INTEGER
+        locked_until : TIMESTAMP
+        last_login_at : TIMESTAMP
+        last_login_ip : VARCHAR(45)
+        password_reset_token : VARCHAR(255)
+        password_reset_expires : TIMESTAMP
+        auth_provider : VARCHAR(30)
+        * has_password : BOOLEAN
+        * created_at : TIMESTAMP
+        * updated_at : TIMESTAMP
+        deleted_at : TIMESTAMP
+    }
+
+    entity "roles" as roles {
+        * **role_id** : UUID <<PK>>
+        --
+        * role_code : VARCHAR(50) <<UK>>
+        * role_name : VARCHAR(100)
+        description : VARCHAR(255)
+        * is_active : BOOLEAN
+        * created_at : TIMESTAMP
+        * updated_at : TIMESTAMP
+    }
+
+    entity "user_roles" as user_roles {
+        * **user_id** : UUID <<PK, FK>>
+        * **role_id** : UUID <<PK, FK>>
+        --
+        * assigned_at : TIMESTAMP
+        assigned_by : UUID
+        expires_at : TIMESTAMP
+    }
+
+    entity "permissions" as permissions {
+        * **permission_id** : UUID <<PK>>
+        --
+        * permission_code : VARCHAR(100) <<UK>>
+        * module : VARCHAR(50)
+        * action : VARCHAR(50)
+        description : VARCHAR(255)
+        * created_at : TIMESTAMP
+    }
+
+    entity "role_permissions" as role_permissions {
+        * **role_id** : UUID <<PK, FK>>
+        * **permission_id** : UUID <<PK, FK>>
+        --
+        * granted_at : TIMESTAMP
+        granted_by : UUID
+    }
+
+    entity "user_tokens" as user_tokens {
+        * **token_id** : UUID <<PK>>
+        --
+        * user_id : UUID <<FK>>
+        * token_type : VARCHAR(20)
+        * token_value : VARCHAR(500)
+        device_info : VARCHAR(255)
+        ip_address : VARCHAR(45)
+        * expires_at : TIMESTAMP
+        * is_revoked : BOOLEAN
+        revoked_at : TIMESTAMP
+        revoked_by : VARCHAR(50)
+        * created_at : TIMESTAMP
+    }
+
+    entity "otp_codes" as otp_codes {
+        * **otp_id** : UUID <<PK>>
+        --
+        * user_id : UUID <<FK>>
+        * otp_hash : VARCHAR(255)
+        * purpose : VARCHAR(30)
+        * expires_at : TIMESTAMP
+        * attempts : INTEGER
+        * max_attempts : INTEGER
+        * is_used : BOOLEAN
+        used_at : TIMESTAMP
+        * created_at : TIMESTAMP
+    }
+
+    entity "audit_logs" as audit_logs {
+        * **log_id** : UUID <<PK>>
+        --
+        user_id : UUID <<FK>>
+        * action : VARCHAR(50)
+        * status : VARCHAR(10)
+        ip_address : VARCHAR(45)
+        user_agent : VARCHAR(500)
+        detail : VARCHAR(1000)
+        * created_at : TIMESTAMP
+    }
+
+    entity "oauth_providers" as oauth_providers {
+        * **provider_id** : UUID <<PK>>
+        --
+        * provider_code : VARCHAR(30) <<UK>>
+        * provider_name : VARCHAR(100)
+        * client_id : VARCHAR(500)
+        * client_secret : VARCHAR(500)
+        * authorization_url : VARCHAR(500)
+        * token_url : VARCHAR(500)
+        userinfo_url : VARCHAR(500)
+        * scope : VARCHAR(500)
+        * redirect_uri : VARCHAR(500)
+        * is_active : BOOLEAN
+        * created_at : TIMESTAMP
+        * updated_at : TIMESTAMP
+    }
+
+    entity "user_oauth_accounts" as user_oauth_accounts {
+        * **oauth_account_id** : UUID <<PK>>
+        --
+        * user_id : UUID <<FK, UK>>
+        * provider_id : UUID <<FK, UK>>
+        * provider_code : VARCHAR(30)
+        * provider_user_id : VARCHAR(255) <<UK>>
+        provider_username : VARCHAR(200)
+        provider_email : VARCHAR(150)
+        provider_name : VARCHAR(200)
+        provider_avatar_url : VARCHAR(500)
+        access_token : TEXT
+        refresh_token : TEXT
+        token_expires_at : TIMESTAMP
+        id_token : TEXT
+        raw_profile : JSONB
+        * is_active : BOOLEAN
+        last_used_at : TIMESTAMP
+        * created_at : TIMESTAMP
+        * updated_at : TIMESTAMP
+    }
+
+    entity "oauth_states" as oauth_states {
+        * **state_id** : UUID <<PK>>
+        --
+        * state_value : VARCHAR(255) <<UK>>
+        code_verifier : VARCHAR(500)
+        code_challenge : VARCHAR(500)
+        * provider_code : VARCHAR(30)
+        redirect_after : VARCHAR(500)
+        device_info : VARCHAR(500)
+        ip_address : VARCHAR(45)
+        * expires_at : TIMESTAMP
+        * is_used : BOOLEAN
+        used_at : TIMESTAMP
+        user_id : UUID <<FK>>
+        * created_at : TIMESTAMP
+    }
+
+    entity "oauth_clients" as oauth_clients {
+        * **client_id** : UUID <<PK>>
+        --
+        * client_name : VARCHAR(200)
+        * client_key : VARCHAR(255) <<UK>>
+        client_secret_hash : VARCHAR(255)
+        * client_type : VARCHAR(20)
+        * allowed_redirect_uris : JSONB
+        allowed_scopes : VARCHAR(500)
+        * allowed_grants : JSONB
+        access_token_ttl : INTEGER
+        refresh_token_ttl : INTEGER
+        app_description : TEXT
+        app_logo_url : VARCHAR(500)
+        app_website_url : VARCHAR(500)
+        contact_email : VARCHAR(150)
+        * is_active : BOOLEAN
+        * is_trusted : BOOLEAN
+        * created_by : UUID <<FK>>
+        * created_at : TIMESTAMP
+        * updated_at : TIMESTAMP
+    }
+}
+
+' Relationships
+users ||--o{ user_roles : "has"
+roles ||--o{ user_roles : "assigned to"
+
+roles ||--o{ role_permissions : "grants"
+permissions ||--o{ role_permissions : "included in"
+
+users ||--o{ user_tokens : "owns"
+users ||--o{ otp_codes : "generates"
+users |o--o{ audit_logs : "logged in"
+
+users ||--o{ user_oauth_accounts : "links"
+oauth_providers ||--o{ user_oauth_accounts : "authenticates"
+
+users |o--o{ oauth_states : "initiates link"
+users ||--o{ oauth_clients : "registers app"
+
+@enduml
