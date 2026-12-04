@@ -18,6 +18,7 @@ console.log(Boolean('true'), Boolean('benar'), Boolean(0), Boolean(undefined))
 
 console.log(0.1 + 0.2)
 console.log(0.1 + 0.2 === 0.3)
+console.log(Math.round((0.1 + 0.2) * 100) / 100)
 
 const a = 0.1 + 0.2, b = 0.3
 console.log(Math.abs(a - b) < Number.EPSILON)
