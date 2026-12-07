@@ -147,7 +147,7 @@ console.log('-'.repeat(50))
 const paginatedEmployeeResult = (limit, offset) => {
     return employees.slice(offset, offset + limit)
 }
-console.log(paginatedEmployeeResult(3, 6))
+console.log(paginatedEmployeeResult(3, 3))
 console.log('-'.repeat(50))
 
 // 7. SELECT MAX(salary) FROM employees;
