@@ -8,4 +8,4 @@ const copyItems = order.getItems();
 copyItems.pop(); // ga boleh ngefek ke order internal
 
 console.log("ITEM_COUNT:", order.getItems().length);
-//console.log(JSON.stringify(order.toJSON()));
+console.log(JSON.stringify(order.toJSON()));

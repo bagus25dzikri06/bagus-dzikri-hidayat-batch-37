@@ -1,7 +1,6 @@
 import Vehicle from "./Vehicle.js";
 
 export class ElectricCar extends Vehicle {
-    #speed = 0
     #batteryLevel = 100
 
     constructor(
@@ -33,7 +32,6 @@ export class ElectricCar extends Vehicle {
     }
 
     toJSON() {
-        //return super.toJSON()
         return {
             ...super.toJSON(),
             batteryLevel: this.batteryLevel
