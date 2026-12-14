@@ -59,29 +59,16 @@ const emp1 = new Employee({
     employmentType: "PROBATION",
 });
 
-const rosemary = new Manager({
-    lastName: 'Ryan',
-    firstName: 'Rosemary',
-    email: 'rosemary.ryan@example.com',
-    salary: 81000,
-    hireDate: new Date("2024-03-15"),
-    jobId: 4,
-    employmentStatus: 'ACTIVE',
-    bonus: 30000
-}), vanessa = new Employee({
-    lastName: 'Simmmons',
-    firstName: 'Vanessa',
-    email: 'vanessa.simmmons@example.com',
-    salary: 61000,
-    hireDate: new Date("2025-01-07"),
-    jobId: 3,
-    employmentStatus: 'ACTIVE'
-})
+const mgr1 = new Manager({
+    firstName: 'Rina',
+    lastName: 'Wijaya',
+    email: 'rina@code.id',
+    hireDate: new Date('2022-02-01'),
+    jobId: 10,
+    departmentId: 10,
+    salary: 250000
+});
 
-const employees = [emp1, emp2, emp3, emp4, emp5];
-console.log(employees.map((emp) => emp.toJSON()));
-
-rosemary.addTeams(vanessa)
-
-console.log(rosemary.toString())
-console.log(rosemary.toJSON())
+mgr1.addTeams(emp1,emp2,emp3)
+console.log(mgr1.toString());
+console.log(mgr1.toJSON())
