@@ -30,11 +30,6 @@ class OrderService {
     }
 }
 
-const postgresOrder = new OrderService(new PostgresOrderRepo()),
-mySQLOrder = new OrderService(new MySQLOrderRepo()),
-fakeOrder = new FakeOrderRepo()
-
-fakeOrder.save(postgresOrder)
-fakeOrder.save(mySQLOrder)
-
-console.log(fakeOrder.saved)
+new OrderService(new PostgresOrderRepo()).placeOrder({
+    id: 1
+})
