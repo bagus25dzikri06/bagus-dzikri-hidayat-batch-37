@@ -167,6 +167,11 @@ const generateEmployeeData = (employeeName) => {
             }
 
             employees.filter((a) => a.name === employeeName).forEach((a) => {
+                totalBasicSalary += a.salary
+                calculateMedical(a.id)
+                calculateBPJS(a.salary)
+                calculateTaxPPH(a.salary)
+
                 employees.forEach((m) => {
                     if (a.managerId === m.id) {
                         employeeManager += m.name
@@ -178,21 +183,19 @@ const generateEmployeeData = (employeeName) => {
                         employeeId += e.id
                         employeeDepartmentName += e.name
                     }
-                    totalBasicSalary += a.salary
-                    calculateMedical(a.id)
-                    calculateBPJS(a.salary)
-                    calculateTaxPPH(a.salary)
-                    attendances.forEach((attendance) => {
-                        calculateAbsensi(attendance.alpha, attendance.hariKerja, a.salary)
-                        businessTrips.forEach((b) => {
-                            if (b.status === 'COMPLETED') {
-                                calculateBusinessTrip(
-                                    countDays(b.startDate, b.endDate),
-                                    b.dailyAllowance, b.transportCost, b.accommodationCost
-                                )
-                            }
-                        })
-                    })
+                })
+
+                attendances.forEach((attendance) => {
+                    calculateAbsensi(attendance.alpha, attendance.hariKerja, a.salary)
+                })
+
+                businessTrips.forEach((b) => {
+                    if (b.status === 'COMPLETED') {
+                        calculateBusinessTrip(
+                            countDays(b.startDate, b.endDate),
+                            b.dailyAllowance, b.transportCost, b.accommodationCost
+                        )
+                    }
                 })
             })
 
@@ -210,7 +213,14 @@ const generateEmployeeData = (employeeName) => {
                     PPh21: Math.floor(totalPPH),
                     takeHomePay: Math.floor((
                         totalBusinessTrip + totalMedical
-                    ) - totalAttendanceDeduction)
+                    ) - totalAttendanceDeduction),
+                    netSalary: Math.floor(
+                        totalBasicSalary + 
+                        totalAttendanceDeduction + 
+                        totalBusinessTrip +
+                        totalMedical +
+                        (totalBPJS - totalPPH) 
+                    )
                 }
             )
         }, 1000);
