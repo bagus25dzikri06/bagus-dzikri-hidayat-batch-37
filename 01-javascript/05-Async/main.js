@@ -223,23 +223,13 @@ const generatePayroll = (monthYear) => {
 
 const generatePayrollSummary = async () => {
     try {
-        let summary = await generatePayroll('2026-11')
+        let summary = await Promise.all([
+            generatePayroll('2026-11')
+        ])
         console.log(summary);
     } catch (err) {
         console.error('ERROR:', err.message);
     }
 }
-
-/*const generatePayrollSummary = () => {
-    Promise.all([
-        generatePayroll('2026-11'),
-        generatePayroll('2025-11')
-    ]).then((hasil) =>{
-        console.log(hasil)
-    })
-    .catch((err) =>{
-        console.log(err)
-    });
-}*/
 
 generatePayrollSummary()
