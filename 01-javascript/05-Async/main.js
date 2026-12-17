@@ -6,7 +6,8 @@ import {
     medicalPolicy,
     taxProfiles,
     taxBrackets,
-    ptkpTable
+    ptkpTable,
+    departments
 } from "./data.js";
 
 let totalEmployee = 0,
@@ -15,7 +16,19 @@ totalBusinessTrip = 0,
 totalMedical = 0,
 totalAttendanceDeduction = 0,
 totalBPJS = 0,
-totalPPH = 0
+totalPPH = 0,
+employeeDepartmentName = ''
+
+const countDays = (startDate, endDate) => {
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+
+    // Strip time and local timezone offsets by converting to UTC midnight
+    const utcStart = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+    const utcEnd = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
+
+    return Math.round((utcEnd - utcStart) / (1000 * 60 * 60 * 24));
+};
 
 const findEmployee = (employeeId, id) => {
     if (employeeId === id === true) {
@@ -133,6 +146,50 @@ const calculateTaxPPH = (gaji) => {
     })
 }
 
+const generateEmployeeData = (employeeName) => {
+    return new Promise((resolve, reject) => {
+        setTimeout(() => {
+            if (employees.some(a => a.name === employeeName) === false) {
+                return reject(
+                    new Error('Employee name not found')
+                )
+            }
+
+            employees.filter((a) => a.name === employeeName).forEach((a) => {
+                departments.forEach((e) => {
+                    if (a.departmentId === e.id) {
+                       employeeDepartmentName += e.name
+                    }
+                    totalBasicSalary += a.salary
+                    calculateMedical(a.id)
+                    attendances.forEach((attendance) => {
+                        calculateAbsensi(attendance.alpha, attendance.hariKerja, a.salary)
+                        businessTrips.forEach((b) => {
+                            if (b.status === 'COMPLETED') {
+                                calculateBusinessTrip(
+                                    countDays(b.startDate, b.endDate),
+                                    b.dailyAllowance, b.transportCost, b.accommodationCost
+                                )
+                            }
+                        })
+                    })
+                })
+            })
+
+            resolve(
+                {
+                    employeeName,
+                    department: employeeDepartmentName,
+                    basicSalary: totalBasicSalary,
+                    takeHomePay: Math.floor((
+                        totalBusinessTrip + totalMedical
+                    ) - totalAttendanceDeduction)
+                }
+            )
+        }, 1000);
+    });
+}
+
 const generatePayroll = (monthYear) => {
     return new Promise((resolve, reject) => {
         setTimeout(() => {
@@ -171,17 +228,6 @@ const generatePayroll = (monthYear) => {
                         &&
                         trip.status === 'COMPLETED'
                     ) {
-                        const countDays = (startDate, endDate) => {
-                            const start = new Date(startDate);
-                            const end = new Date(endDate);
-
-                            // Strip time and local timezone offsets by converting to UTC midnight
-                            const utcStart = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
-                            const utcEnd = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
-
-                            return Math.round((utcEnd - utcStart) / (1000 * 60 * 60 * 24));
-                        };
-
                         calculateBusinessTrip(
                             countDays(trip.startDate, trip.endDate),
                             trip.dailyAllowance, trip.transportCost, trip.accommodationCost
@@ -221,6 +267,17 @@ const generatePayroll = (monthYear) => {
     });
 }
 
+const generateEmployeeDataSummary = async () => {
+    try {
+        let summary = await Promise.all([
+            generateEmployeeData('Revalina')
+        ])
+        console.log(summary);
+    } catch (err) {
+        console.error('ERROR:', err.message);
+    }
+}
+
 const generatePayrollSummary = async () => {
     try {
         let summary = await Promise.all([
@@ -233,3 +290,4 @@ const generatePayrollSummary = async () => {
 }
 
 generatePayrollSummary()
+generateEmployeeDataSummary()
