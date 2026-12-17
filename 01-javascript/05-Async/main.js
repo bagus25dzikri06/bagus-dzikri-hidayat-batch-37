@@ -17,7 +17,9 @@ totalMedical = 0,
 totalAttendanceDeduction = 0,
 totalBPJS = 0,
 totalPPH = 0,
-employeeDepartmentName = ''
+employeeId = 'EMP-00',
+employeeDepartmentName = '',
+employeeManager = ''
 
 const countDays = (startDate, endDate) => {
     const start = new Date(startDate);
@@ -29,6 +31,15 @@ const countDays = (startDate, endDate) => {
 
     return Math.round((utcEnd - utcStart) / (1000 * 60 * 60 * 24));
 };
+
+const calculateBPJS = (gaji) => {
+    totalBPJS += (medicalPolicy.bpjsKesehatanRate * gaji)
+    if (totalBPJS < medicalPolicy.bpjsKesehatanMaxBase) {
+        return totalBPJS
+    } else {
+        totalBPJS = medicalPolicy.bpjsKesehatanMaxBase
+    }
+}
 
 const findEmployee = (employeeId, id) => {
     if (employeeId === id === true) {
@@ -156,12 +167,21 @@ const generateEmployeeData = (employeeName) => {
             }
 
             employees.filter((a) => a.name === employeeName).forEach((a) => {
+                employees.forEach((m) => {
+                    if (a.managerId === m.id) {
+                        employeeManager += m.name
+                    }
+                })
+
                 departments.forEach((e) => {
                     if (a.departmentId === e.id) {
-                       employeeDepartmentName += e.name
+                        employeeId += e.id
+                        employeeDepartmentName += e.name
                     }
                     totalBasicSalary += a.salary
                     calculateMedical(a.id)
+                    calculateBPJS(a.salary)
+                    calculateTaxPPH(a.salary)
                     attendances.forEach((attendance) => {
                         calculateAbsensi(attendance.alpha, attendance.hariKerja, a.salary)
                         businessTrips.forEach((b) => {
@@ -178,9 +198,16 @@ const generateEmployeeData = (employeeName) => {
 
             resolve(
                 {
+                    employeeId,
                     employeeName,
                     department: employeeDepartmentName,
-                    basicSalary: totalBasicSalary,
+                    employeeManager,
+                    basicSalary: Math.floor(totalBasicSalary),
+                    attendanceDeduction: Math.floor(totalAttendanceDeduction),
+                    businessTrip: Math.floor(totalBusinessTrip),
+                    medicalReimbursement: Math.floor(totalMedical),
+                    BPJSKesehatan: Math.floor(totalBPJS),
+                    PPh21: Math.floor(totalPPH),
                     takeHomePay: Math.floor((
                         totalBusinessTrip + totalMedical
                     ) - totalAttendanceDeduction)
@@ -204,12 +231,7 @@ const generatePayroll = (monthYear) => {
                     findEmployee(a.employeeId, e.id)
                     totalBasicSalary += e.salary
                     calculateAbsensi(a.alpha, a.hariKerja, e.salary)
-                    totalBPJS += (medicalPolicy.bpjsKesehatanRate * e.salary)
-                    if (totalBPJS < medicalPolicy.bpjsKesehatanMaxBase) {
-                        return totalBPJS
-                    } else {
-                        totalBPJS = medicalPolicy.bpjsKesehatanMaxBase
-                    }
+                    calculateBPJS(e.salary)
                 })
 
                 businessTrips.forEach((trip) => {
