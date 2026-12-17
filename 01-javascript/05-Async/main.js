@@ -17,6 +17,122 @@ totalAttendanceDeduction = 0,
 totalBPJS = 0,
 totalPPH = 0
 
+const findEmployee = (employeeId, id) => {
+    if (employeeId === id === true) {
+        totalEmployee += 1
+    }
+}
+
+const calculateAbsensi = (alpha, workday, gaji) => {
+    totalAttendanceDeduction += ((alpha / workday) * gaji)
+}
+
+const calculateBusinessTrip = (jumlahHariDinas, uangHarian, transport, akomodasi) => {
+    totalBusinessTrip += ((jumlahHariDinas * uangHarian) + transport + akomodasi)
+}
+
+const calculateMedical = (employeeId) => {
+    medicalClaims.forEach((m) => {
+        if (
+            m.employeeId === employeeId
+            &&
+            m.status === 'APPROVED'
+        ) {
+            if (m.type === 'RAWAT_JALAN') {
+                if (m.amount < medicalPolicy.caps.RAWAT_JALAN) {
+                    totalMedical += m.amount
+                } else {
+                    totalMedical += medicalPolicy.caps.RAWAT_JALAN
+                }
+            } else if (m.type === 'RAWAT_INAP') {
+                if (m.amount < medicalPolicy.caps.RAWAT_INAP) {
+                    totalMedical += m.amount
+                } else {
+                    totalMedical += medicalPolicy.caps.RAWAT_INAP
+                }
+            } else {
+                if (m.amount < medicalPolicy.caps.KACAMATA) {
+                    totalMedical += m.amount
+                } else {
+                    totalMedical += medicalPolicy.caps.KACAMATA
+                }
+            }
+        }
+    })
+}
+
+const calculateTaxPPH = (gaji) => {
+    taxProfiles.forEach((e) => {
+        totalPPH += (gaji * 12)
+
+        if (0.05 * totalPPH < 6000000) {
+            totalPPH -= (0.05 * totalPPH)
+        } else {
+            totalPPH -= 6000000
+        }
+
+        if (e.ptkpStatus === 'TK/0') {
+            totalPPH -= ptkpTable["TK/0"]
+        } else if (e.ptkpStatus === 'K/0') {
+            totalPPH -= ptkpTable["K/0"]
+        } else if (e.ptkpStatus === 'K/1') {
+            totalPPH -= ptkpTable["K/1"]
+        } else if (e.ptkpStatus === 'K/2') {
+            totalPPH -= ptkpTable["K/2"]
+        } else {
+            totalPPH -= ptkpTable["K/3"]
+        }
+
+        if (totalPPH <= 0) {
+            totalPPH
+        } else if (totalPPH <= taxBrackets[0].upTo) {
+            totalPPH -= (totalPPH * taxBrackets[0].rate)
+        } else if (totalPPH <= taxBrackets[1].upTo) {
+            totalPPH -= (
+                (taxBrackets[0].upTo * taxBrackets[0].rate)
+                +
+                ((totalPPH - taxBrackets[0].upTo) * taxBrackets[1].rate)
+            )
+        } else if (totalPPH <= taxBrackets[2].upTo) {
+            totalPPH -= (
+                (taxBrackets[0].upTo * taxBrackets[0].rate)
+                +
+                (taxBrackets[1].upTo * taxBrackets[1].rate)
+                +
+                ((totalPPH - taxBrackets[1].upTo) * taxBrackets[2].rate)
+            )
+        } else if (totalPPH <= taxBrackets[3].upTo) {
+            totalPPH -= (
+                (taxBrackets[0].upTo * taxBrackets[0].rate)
+                +
+                (taxBrackets[1].upTo * taxBrackets[1].rate)
+                +
+                (taxBrackets[2].upTo * taxBrackets[2].rate)
+                +
+                ((totalPPH - taxBrackets[2].upTo) * taxBrackets[3].rate)
+            )
+        } else {
+            totalPPH -= (
+                (taxBrackets[0].upTo * taxBrackets[0].rate)
+                +
+                (taxBrackets[1].upTo * taxBrackets[1].rate)
+                +
+                (taxBrackets[2].upTo * taxBrackets[2].rate)
+                +
+                (taxBrackets[3].upTo * taxBrackets[3].rate)
+                +
+                ((totalPPH - taxBrackets[3].upTo) * taxBrackets[4].rate)
+            )
+        }
+
+        if (e.hasNpwp = true) {
+            totalPPH /= 12
+        } else {
+            totalPPH *= 0.1
+        }
+    })
+}
+
 const generatePayroll = (monthYear) => {
     return new Promise((resolve, reject) => {
         setTimeout(() => {
@@ -28,11 +144,9 @@ const generatePayroll = (monthYear) => {
 
             attendances.filter((a) => a.period === monthYear).forEach((a) => {
                 employees.forEach((e) => {
-                    if (a.employeeId === e.id) {
-                        totalEmployee += 1
-                    }
+                    findEmployee(a.employeeId, e.id)
                     totalBasicSalary += e.salary
-                    totalAttendanceDeduction += ((a.alpha / a.hariKerja) * e.salary)
+                    calculateAbsensi(a.alpha, a.hariKerja, e.salary)
                     totalBPJS += (medicalPolicy.bpjsKesehatanRate * e.salary)
                     if (totalBPJS < medicalPolicy.bpjsKesehatanMaxBase) {
                         return totalBPJS
@@ -68,116 +182,25 @@ const generatePayroll = (monthYear) => {
                             return Math.round((utcEnd - utcStart) / (1000 * 60 * 60 * 24));
                         };
 
-                        totalBusinessTrip += (
-                            (countDays(trip.startDate, trip.endDate) * trip.dailyAllowance)
-                            + trip.transportCost
-                            + trip.accommodationCost
+                        calculateBusinessTrip(
+                            countDays(trip.startDate, trip.endDate),
+                            trip.dailyAllowance, trip.transportCost, trip.accommodationCost
                         )
                     }
                 })
 
-                medicalClaims.forEach((medClaim) => {
-                    if (
-                        medClaim.employeeId === a.employeeId
-                        &&
-                        medClaim.status === 'APPROVED'
-                    ) {
-                        if (medClaim.type === 'RAWAT_JALAN') {
-                            if (medClaim.amount < medicalPolicy.caps.RAWAT_JALAN) {
-                                totalMedical += medClaim.amount
-                            } else {
-                                totalMedical += medicalPolicy.caps.RAWAT_JALAN
-                            }
-                        } else if (medClaim.type === 'RAWAT_INAP') {
-                            if (medClaim.amount < medicalPolicy.caps.RAWAT_INAP) {
-                                totalMedical += medClaim.amount
-                            } else {
-                                totalMedical += medicalPolicy.caps.RAWAT_INAP
-                            }
-                        } else {
-                            if (medClaim.amount < medicalPolicy.caps.KACAMATA) {
-                                totalMedical += medClaim.amount
-                            } else {
-                                totalMedical += medicalPolicy.caps.KACAMATA
-                            }
-                        }
-                    }
-                })
+                calculateMedical(a.employeeId)
+                calculateTaxPPH(totalBasicSalary)
             })
 
-            employees.forEach((employee) => {
-                taxProfiles.forEach((e) => {
-                    if (employee.id === e.employeeId) {
-                        totalPPH += (employee.salary * 12)
-
-                        if (0.05 * totalPPH < 6000000) {
-                            totalPPH -= (0.05 * totalPPH)
-                        } else {
-                            totalPPH -= 6000000
-                        }
-
-                        if (e.ptkpStatus === 'TK/0') {
-                            totalPPH -= ptkpTable["TK/0"]
-                        } else if (e.ptkpStatus === 'K/0') {
-                            totalPPH -= ptkpTable["K/0"]
-                        } else if (e.ptkpStatus === 'K/1') {
-                            totalPPH -= ptkpTable["K/1"]
-                        } else if (e.ptkpStatus === 'K/2') {
-                            totalPPH -= ptkpTable["K/2"]
-                        } else {
-                            totalPPH -= ptkpTable["K/3"]
-                        }
-
-                        if (totalPPH <= 0) {
-                            totalPPH
-                        } else if (totalPPH <= taxBrackets[0].upTo) {
-                            totalPPH -= (totalPPH * taxBrackets[0].rate)
-                        } else if (totalPPH <= taxBrackets[1].upTo) {
-                            totalPPH -= (
-                                (taxBrackets[0].upTo * taxBrackets[0].rate)
-                                +
-                                ((totalPPH - taxBrackets[0].upTo) * taxBrackets[1].rate)
-                            )
-                        } else if (totalPPH <= taxBrackets[2].upTo) {
-                            totalPPH -= (
-                                (taxBrackets[0].upTo * taxBrackets[0].rate)
-                                +
-                                (taxBrackets[1].upTo * taxBrackets[1].rate)
-                                +
-                                ((totalPPH - taxBrackets[1].upTo) * taxBrackets[2].rate)
-                            )
-                        } else if (totalPPH <= taxBrackets[3].upTo) {
-                            totalPPH -= (
-                                (taxBrackets[0].upTo * taxBrackets[0].rate)
-                                +
-                                (taxBrackets[1].upTo * taxBrackets[1].rate)
-                                +
-                                (taxBrackets[2].upTo * taxBrackets[2].rate)
-                                +
-                                ((totalPPH - taxBrackets[2].upTo) * taxBrackets[3].rate)
-                            )
-                        } else {
-                            totalPPH -= (
-                                (taxBrackets[0].upTo * taxBrackets[0].rate)
-                                +
-                                (taxBrackets[1].upTo * taxBrackets[1].rate)
-                                +
-                                (taxBrackets[2].upTo * taxBrackets[2].rate)
-                                +
-                                (taxBrackets[3].upTo * taxBrackets[3].rate)
-                                +
-                                ((totalPPH - taxBrackets[3].upTo) * taxBrackets[4].rate)
-                            )
-                        }
-
-                        if (e.hasNpwp = true) {
-                            totalPPH /= 12
-                        } else {
-                            totalPPH *= 0.1
-                        }
+            if (totalEmployee === 0) {
+                return resolve(
+                    {
+                        period: monthYear,
+                        totalEmployee
                     }
-                })
-            })
+                )
+            }
 
             resolve(
                 {
