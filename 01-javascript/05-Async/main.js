@@ -11,15 +11,19 @@ import {
 } from "./data.js";
 
 let totalEmployee = 0,
+totalAlpha = 0,
 totalBasicSalary = 0,
 totalBusinessTrip = 0,
 totalMedical = 0,
 totalAttendanceDeduction = 0,
 totalBPJS = 0,
+totalPTKP = 0,
 totalPPH = 0,
 employeeId = 'EMP-00',
 employeeDepartmentName = '',
-employeeManager = ''
+employeeManager = '',
+employeePTKPStatus = '',
+employeeNPWPOwnership = ''
 
 const countDays = (startDate, endDate) => {
     const start = new Date(startDate);
@@ -157,6 +161,52 @@ const calculateTaxPPH = (gaji) => {
     })
 }
 
+const generateEmployeeSalarySlip = (employeeId) => {
+    return new Promise((resolve, reject) => {
+        setTimeout(() => {
+            if (employees.some(a => a.id === employeeId) === false) {
+                return reject(
+                    new Error('Employee salary slip not found')
+                )
+            }
+
+            employees.filter((a) => a.id === employeeId).forEach((a) => {
+                totalBasicSalary += a.salary
+
+                taxProfiles.forEach((t) => {
+                    if (t.employeeId === a.id) {
+                        employeePTKPStatus = t.ptkpStatus
+                        totalPTKP = ptkpTable[employeePTKPStatus]
+                        if (t.hasNpwp === true) {
+                            employeeNPWPOwnership = 'Ada'
+                        } else {
+                            employeeNPWPOwnership = 'Tidak Ada'
+                        }
+                    }
+                })
+
+                attendances.forEach((attendance) => {
+                    if (attendance.employeeId === a.id) {
+                        totalAlpha += attendance.alpha
+                        calculateAbsensi(attendance.alpha, attendance.hariKerja, a.salary)
+                    }
+                })
+            })
+
+            resolve(
+                {
+                    basicSalary: Math.floor(totalBasicSalary),
+                    alpha: totalAlpha,
+                    attendanceDeduction: Math.floor(totalAttendanceDeduction),
+                    statusPTKP: employeePTKPStatus,
+                    kepemilikanNPWP: employeeNPWPOwnership,
+                    PTKPTahunan: totalPTKP
+                }
+            )
+        }, 1000)
+    })
+}
+
 const generateEmployeeData = (employeeName) => {
     return new Promise((resolve, reject) => {
         setTimeout(() => {
@@ -178,6 +228,18 @@ const generateEmployeeData = (employeeName) => {
                     }
                 })
 
+                taxProfiles.forEach((t) => {
+                    if (t.employeeId === a.id) {
+                        employeePTKPStatus += t.ptkpStatus
+                        totalPTKP += ptkpTable[t.ptkpStatus]
+                        if (t.hasNpwp === true) {
+                            employeeNPWPOwnership += 'Ada'
+                        } else {
+                            employeeNPWPOwnership += 'Tidak Ada'
+                        }
+                    }
+                })
+
                 departments.forEach((e) => {
                     if (a.departmentId === e.id) {
                         employeeId += e.id
@@ -187,6 +249,7 @@ const generateEmployeeData = (employeeName) => {
 
                 attendances.forEach((attendance) => {
                     if (attendance.employeeId === a.id) {
+                        totalAlpha += attendance.alpha
                         calculateAbsensi(attendance.alpha, attendance.hariKerja, a.salary)
                     }
                 })
@@ -212,21 +275,21 @@ const generateEmployeeData = (employeeName) => {
                     department: employeeDepartmentName,
                     employeeManager,
                     basicSalary: Math.floor(totalBasicSalary),
-                    attendanceDeduction: Math.floor(totalAttendanceDeduction),
                     businessTrip: Math.floor(totalBusinessTrip),
                     medicalReimbursement: Math.floor(totalMedical),
-                    BPJSKesehatan: Math.floor(totalBPJS),
                     PPh21: Math.floor(totalPPH),
                     takeHomePay: Math.floor((
                         totalBusinessTrip + totalMedical
                     ) - totalAttendanceDeduction),
                     netSalary: Math.floor(
-                        totalBasicSalary + 
-                        totalAttendanceDeduction + 
+                        totalBasicSalary +  
                         totalBusinessTrip +
-                        totalMedical +
-                        (totalBPJS - totalPPH) 
-                    )
+                        totalMedical -
+                        (totalAttendanceDeduction + totalBPJS + totalPPH) 
+                    ),
+                    totalPayroll: Math.floor(totalBasicSalary + totalBusinessTrip - (
+                        totalMedical + totalAttendanceDeduction + totalBPJS + totalPPH
+                    ))
                 }
             )
         }, 1000);
@@ -305,6 +368,17 @@ const generatePayroll = (monthYear) => {
     });
 }
 
+const generateEmployeeSalarySlipSummary = async () => {
+    try {
+        let summary = await Promise.all([
+            generateEmployeeSalarySlip(2)
+        ])
+        console.log(summary);
+    } catch (err) {
+        console.error('ERROR:', err.message);
+    }
+}
+
 const generateEmployeeDataSummary = async () => {
     try {
         let summary = await Promise.all([
@@ -329,3 +403,4 @@ const generatePayrollSummary = async () => {
 
 generatePayrollSummary()
 generateEmployeeDataSummary()
+generateEmployeeSalarySlipSummary()
