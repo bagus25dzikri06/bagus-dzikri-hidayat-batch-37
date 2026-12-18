@@ -186,11 +186,17 @@ const generateEmployeeData = (employeeName) => {
                 })
 
                 attendances.forEach((attendance) => {
-                    calculateAbsensi(attendance.alpha, attendance.hariKerja, a.salary)
+                    if (attendance.employeeId === a.id) {
+                        calculateAbsensi(attendance.alpha, attendance.hariKerja, a.salary)
+                    }
                 })
 
                 businessTrips.forEach((b) => {
-                    if (b.status === 'COMPLETED') {
+                    if (
+                        b.employeeId === a.id
+                        &&
+                        b.status === 'COMPLETED'
+                    ) {
                         calculateBusinessTrip(
                             countDays(b.startDate, b.endDate),
                             b.dailyAllowance, b.transportCost, b.accommodationCost
