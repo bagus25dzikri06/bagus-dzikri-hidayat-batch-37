@@ -7,7 +7,8 @@ import {
     taxProfiles,
     taxBrackets,
     ptkpTable,
-    departments
+    departments,
+    sleep
 } from "./data.js";
 
 let totalEmployee = 0,
@@ -36,7 +37,8 @@ const countDays = (startDate, endDate) => {
     return Math.round((utcEnd - utcStart) / (1000 * 60 * 60 * 24));
 };
 
-const calculateBPJS = (gaji) => {
+const calculateBPJS = async (gaji) => {
+    await sleep(500)
     totalBPJS += (medicalPolicy.bpjsKesehatanRate * gaji)
     if (totalBPJS < medicalPolicy.bpjsKesehatanMaxBase) {
         return totalBPJS
@@ -51,15 +53,18 @@ const findEmployee = (employeeId, id) => {
     }
 }
 
-const calculateAbsensi = (alpha, workday, gaji) => {
+const calculateAbsensi = async (alpha, workday, gaji) => {
+    await sleep(500)
     totalAttendanceDeduction += ((alpha / workday) * gaji)
 }
 
-const calculateBusinessTrip = (jumlahHariDinas, uangHarian, transport, akomodasi) => {
+const calculateBusinessTrip = async (jumlahHariDinas, uangHarian, transport, akomodasi) => {
+    await sleep(700)
     totalBusinessTrip += ((jumlahHariDinas * uangHarian) + transport + akomodasi)
 }
 
-const calculateMedical = (employeeId) => {
+const calculateMedical = async (employeeId) => {
+    await sleep(600)
     medicalClaims.forEach((m) => {
         if (
             m.employeeId === employeeId
@@ -359,12 +364,14 @@ const generatePayroll = (monthYear) => {
                     totalAttendanceDeduction: Math.floor(totalAttendanceDeduction),
                     totalBPJS: Math.floor(totalBPJS),
                     totalPPH: Math.floor(totalPPH),
-                    totalPayroll: Math.floor(totalBasicSalary + totalBusinessTrip - (
-                        totalMedical + totalAttendanceDeduction + totalBPJS + totalPPH
+                    totalPayroll: Math.floor(totalBasicSalary + 
+                        totalBusinessTrip + 
+                        totalMedical - (
+                        totalAttendanceDeduction + totalBPJS + totalPPH
                     ))
                 }
             )
-        }, 1000);
+        }, 300);
     });
 }
 
