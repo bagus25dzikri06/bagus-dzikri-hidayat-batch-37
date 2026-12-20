@@ -7,14 +7,75 @@ import { countDays } from "../utils/daysAndTimes.js";
 import { attendances, employees, businessTrips, medicalClaims, taxProfiles } from "../repository/data.js";
 
 let totalEmployee = 0,
+basicSalary = 0, trip = 0, attendanceDeduction = 0, BPJS = 0, medical = 0, PPH = 0,
 totalBasicSalary = 0,
 totalBusinessTrip = 0,
 totalAttendanceDeduction = 0,
 totalBPJS = 0,
 totalMedical = 0,
-totalPPH = 0
+totalPPH = 0,
+netSalary = 0,
+totalPayroll = 0,
+employeeName = '',
+results = []
 
-export const generatePayroll = (period) => {
+export const generatePayroll = (employeeId, period) => {
+    if (attendances.some(a => a.period === period) === false) {
+        return 'Payroll period not found'
+    } else if (employees.some(e => e.id === employeeId) === false) {
+        return 'Employee data not found'
+    } else {
+        let attendance = attendances.find(
+            item => item.employeeId === employeeId && item.period === period
+        ), businessTrip = businessTrips.filter(
+            (item) => (
+                item.employeeId === employeeId && 
+                item.startDate.startsWith(period) &&
+                item.status === 'COMPLETED'
+            )
+        ), medicalClaim = medicalClaims.filter(
+            (item) => (
+                item.employeeId === employeeId
+                &&
+                item.status === 'APPROVED'
+            )
+        )
+
+        employees.filter((e) => e.id === employeeId).forEach((e) => {
+            employeeName = e.name
+            basicSalary = e.salary
+            BPJS = calculateBPJS(e.salary)
+            PPH = calculateTaxPPH(employeeId, basicSalary)
+            attendanceDeduction = calculateAbsensi(attendance.alpha, attendance.hariKerja, e.salary)
+        })
+
+        trip = businessTrip.reduce((total, trip) => {
+            return total + calculateBusinessTrip(
+                countDays(trip.startDate, trip.endDate),
+                trip.dailyAllowance, trip.transportCost, trip.accommodationCost
+            )
+        }, 0)
+        medical = medicalClaim.reduce((total, m) => {
+            return total + calculateMedical(m.type, m.amount)
+        }, 0)
+        netSalary = basicSalary + medical + trip - (
+            attendanceDeduction + BPJS + PPH
+        )
+    }
+
+    return {
+        employeeName,
+        basicSalary,
+        trip,
+        medical,
+        attendanceDeduction: Math.floor(attendanceDeduction),
+        BPJS,
+        PPH,
+        netSalary: Math.floor(netSalary)
+    }
+}
+
+export const generatePayrollSummary = (period) => {
     return new Promise((resolve, reject) => {
         setTimeout(() => {
             if (attendances.some(a => a.period === period) === false) {
@@ -24,49 +85,25 @@ export const generatePayroll = (period) => {
             }
 
             attendances.filter((a) => a.period === period).forEach((a) => {
-                employees.forEach((e) => {
+                employees.forEach((e, i) => {
                     if (findEmployee(a.employeeId, e.id) === true) {
+                        results.push(
+                            generatePayroll(e.id, period)
+                        )
                         totalEmployee += 1
-                        totalBasicSalary += e.salary
-                        totalAttendanceDeduction += calculateAbsensi(a.alpha, a.hariKerja, e.salary)
-                        totalBPJS += calculateBPJS(e.salary)
-                        totalPPH += calculateTaxPPH(totalBasicSalary)
-                    }
-                })
-
-                businessTrips.forEach((trip) => {
-                    if (
-                        (
-                            a.period.split('-')[0] === trip.startDate.split ('-')[0]
-                            &&
-                            a.period.split('-')[1] === trip.startDate.split ('-')[1]
-                        )
-                        &&
-                        (
-                            a.period.split('-')[0] === trip.endDate.split ('-')[0]
-                            &&
-                            a.period.split('-')[1] === trip.endDate.split ('-')[1]
-                        )
-                        &&
-                        trip.status === 'COMPLETED'
-                    ) {
-                        totalBusinessTrip += calculateBusinessTrip(
-                            countDays(trip.startDate, trip.endDate),
-                            trip.dailyAllowance, trip.transportCost, trip.accommodationCost
-                        )
-                    }
-                })
-
-                medicalClaims.forEach((m) => {
-                    if (
-                        m.employeeId === a.employeeId
-                        &&
-                        m.status === 'APPROVED'
-                    ) {
-                        totalMedical += calculateMedical(m.type, m.amount)
                     }
                 })
             })
+
+            for (let i = 0; i < results.length; i++) {
+                totalBasicSalary += results[i].basicSalary
+                totalBusinessTrip += results[i].trip
+                totalMedical += results[i].medical
+                totalAttendanceDeduction += results[i].attendanceDeduction
+                totalBPJS += results[i].BPJS
+                totalPPH += results[i].PPH
+                totalPayroll += results[i].netSalary
+            }
 
             resolve(
                 {
@@ -75,14 +112,11 @@ export const generatePayroll = (period) => {
                     totalBasicSalary,
                     totalBusinessTrip,
                     totalMedical,
-                    totalAttendanceDeduction: Math.floor(totalAttendanceDeduction),
+                    totalAttendanceDeduction,
                     totalBPJS,
-                    totalPPH: Math.floor(totalPPH),
-                    totalPayroll: Math.floor(totalBasicSalary + 
-                        totalBusinessTrip + 
-                        totalMedical - (
-                        totalAttendanceDeduction + totalBPJS + totalPPH
-                    ))
+                    totalPPH,
+                    totalPayroll,
+                    results
                 }
             )
         }, 300);

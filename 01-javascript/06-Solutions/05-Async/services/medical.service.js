@@ -16,33 +16,6 @@ export const calculateMedical = (type, amount) => {
          amount :
          medicalPolicy.caps.KACAMATA
     }
-    /*medicalClaims.forEach((m) => {
-        if (
-            m.employeeId === employeeId
-            &&
-            m.status === 'APPROVED'
-        ) {
-            if (m.type === 'RAWAT_JALAN') {
-                if (m.amount < medicalPolicy.caps.RAWAT_JALAN) {
-                    return m.amount
-                } else {
-                    return medicalPolicy.caps.RAWAT_JALAN
-                }
-            } else if (m.type === 'RAWAT_INAP') {
-                if (m.amount < medicalPolicy.caps.RAWAT_INAP) {
-                    return m.amount
-                } else {
-                    return medicalPolicy.caps.RAWAT_INAP
-                }
-            } else {
-                if (m.amount < medicalPolicy.caps.KACAMATA) {
-                    return m.amount
-                } else {
-                    return medicalPolicy.caps.KACAMATA
-                }
-            }
-        }
-    })*/
 }
 
 export const calculateBPJS = (gaji) => {
