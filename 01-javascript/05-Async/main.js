@@ -7,166 +7,151 @@ import {
     taxProfiles,
     taxBrackets,
     ptkpTable,
-    departments,
-    sleep
+    departments
 } from "./data.js";
 
-let totalEmployee = 0,
-totalAlpha = 0,
+let basicSalary = 0, trip = 0, attendanceDeduction = 0, BPJS = 0, medical = 0, PPH = 0,
+takeHomePay = 0, netSalary = 0,
+totalPayroll = 0,
+employeeName = '',
+results = [],
+totalEmployee = 0,
 totalBasicSalary = 0,
 totalBusinessTrip = 0,
 totalMedical = 0,
 totalAttendanceDeduction = 0,
 totalBPJS = 0,
-totalPTKP = 0,
 totalPPH = 0,
-employeeId = 'EMP-00',
+employeeID = 'EMP-00',
 employeeDepartmentName = '',
-employeeManager = '',
-employeePTKPStatus = '',
-employeeNPWPOwnership = ''
+employeeManager = ''
 
 const countDays = (startDate, endDate) => {
     const start = new Date(startDate);
     const end = new Date(endDate);
 
-    // Strip time and local timezone offsets by converting to UTC midnight
-    const utcStart = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
-    const utcEnd = Date.UTC(end.getFullYear(), end.getMonth(), end.getDate());
-
-    return Math.round((utcEnd - utcStart) / (1000 * 60 * 60 * 24));
+    return (Math.floor(end - start) / (1000 * 60 * 60 * 24)) + 1;
 };
 
-const calculateBPJS = async (gaji) => {
-    await sleep(500)
-    totalBPJS += (medicalPolicy.bpjsKesehatanRate * gaji)
-    if (totalBPJS < medicalPolicy.bpjsKesehatanMaxBase) {
-        return totalBPJS
+const calculateBPJS = (gaji) => {
+    if ((medicalPolicy.bpjsKesehatanRate * gaji) < medicalPolicy.bpjsKesehatanMaxBase) {
+        return medicalPolicy.bpjsKesehatanRate * gaji
     } else {
-        totalBPJS = medicalPolicy.bpjsKesehatanMaxBase
+        return medicalPolicy.bpjsKesehatanMaxBase
     }
 }
 
 const findEmployee = (employeeId, id) => {
-    if (employeeId === id === true) {
-        totalEmployee += 1
+    return (employeeId === id) ? true : false
+}
+
+const calculateAbsensi = (alpha, workday, gaji) => {
+    return (gaji / workday) * alpha
+}
+
+const calculateBusinessTrip = (jumlahHariDinas, uangHarian, transport, akomodasi) => {
+    return (jumlahHariDinas * uangHarian) + transport + akomodasi
+}
+
+const calculateMedical = (type, amount) => {
+    if (type === 'RAWAT_JALAN') {
+        return (amount < medicalPolicy.caps.RAWAT_JALAN) ?
+         amount :
+         medicalPolicy.caps.RAWAT_JALAN
+    } else if (type === 'RAWAT_INAP') {
+        return (amount < medicalPolicy.caps.RAWAT_INAP) ?
+         amount :
+         medicalPolicy.caps.RAWAT_INAP
+    } else {
+        return (amount < medicalPolicy.caps.KACAMATA) ?
+         amount :
+         medicalPolicy.caps.KACAMATA
     }
 }
 
-const calculateAbsensi = async (alpha, workday, gaji) => {
-    await sleep(500)
-    totalAttendanceDeduction += ((alpha / workday) * gaji)
-}
+const calculateTaxPPH = (employeeId, gaji) => {
+    let totalPPH = 0
+    const profile = taxProfiles.filter(item => item.employeeId === employeeId)
 
-const calculateBusinessTrip = async (jumlahHariDinas, uangHarian, transport, akomodasi) => {
-    await sleep(700)
-    totalBusinessTrip += ((jumlahHariDinas * uangHarian) + transport + akomodasi)
-}
-
-const calculateMedical = async (employeeId) => {
-    await sleep(600)
-    medicalClaims.forEach((m) => {
-        if (
-            m.employeeId === employeeId
-            &&
-            m.status === 'APPROVED'
-        ) {
-            if (m.type === 'RAWAT_JALAN') {
-                if (m.amount < medicalPolicy.caps.RAWAT_JALAN) {
-                    totalMedical += m.amount
-                } else {
-                    totalMedical += medicalPolicy.caps.RAWAT_JALAN
-                }
-            } else if (m.type === 'RAWAT_INAP') {
-                if (m.amount < medicalPolicy.caps.RAWAT_INAP) {
-                    totalMedical += m.amount
-                } else {
-                    totalMedical += medicalPolicy.caps.RAWAT_INAP
-                }
+    totalPPH += (gaji * 12)
+    
+    if (0.05 * totalPPH < 6000000) {
+        totalPPH -= (0.05 * totalPPH)
+    } else {
+        totalPPH -= 6000000
+    }
+    
+    profile.forEach((p) => {
+        if (p.employeeId === employeeId) {
+            if (p.ptkpStatus === 'TK/0') {
+                totalPPH -= ptkpTable["TK/0"]
+            } else if (p.ptkpStatus === 'K/0') {
+                totalPPH -= ptkpTable["K/0"]
+            } else if (p.ptkpStatus === 'K/1') {
+                totalPPH -= ptkpTable["K/1"]
+            } else if (p.ptkpStatus === 'K/2') {
+                totalPPH -= ptkpTable["K/2"]
             } else {
-                if (m.amount < medicalPolicy.caps.KACAMATA) {
-                    totalMedical += m.amount
-                } else {
-                    totalMedical += medicalPolicy.caps.KACAMATA
-                }
+                totalPPH -= ptkpTable["K/3"]
             }
         }
     })
-}
+    
 
-const calculateTaxPPH = (gaji) => {
-    taxProfiles.forEach((e) => {
-        totalPPH += (gaji * 12)
-
-        if (0.05 * totalPPH < 6000000) {
-            totalPPH -= (0.05 * totalPPH)
-        } else {
-            totalPPH -= 6000000
-        }
-
-        if (e.ptkpStatus === 'TK/0') {
-            totalPPH -= ptkpTable["TK/0"]
-        } else if (e.ptkpStatus === 'K/0') {
-            totalPPH -= ptkpTable["K/0"]
-        } else if (e.ptkpStatus === 'K/1') {
-            totalPPH -= ptkpTable["K/1"]
-        } else if (e.ptkpStatus === 'K/2') {
-            totalPPH -= ptkpTable["K/2"]
-        } else {
-            totalPPH -= ptkpTable["K/3"]
-        }
-
-        if (totalPPH <= 0) {
-            totalPPH
-        } else if (totalPPH <= taxBrackets[0].upTo) {
-            totalPPH -= (totalPPH * taxBrackets[0].rate)
-        } else if (totalPPH <= taxBrackets[1].upTo) {
-            totalPPH -= (
-                (taxBrackets[0].upTo * taxBrackets[0].rate)
-                +
-                ((totalPPH - taxBrackets[0].upTo) * taxBrackets[1].rate)
-            )
-        } else if (totalPPH <= taxBrackets[2].upTo) {
-            totalPPH -= (
-                (taxBrackets[0].upTo * taxBrackets[0].rate)
-                +
-                (taxBrackets[1].upTo * taxBrackets[1].rate)
-                +
-                ((totalPPH - taxBrackets[1].upTo) * taxBrackets[2].rate)
-            )
-        } else if (totalPPH <= taxBrackets[3].upTo) {
-            totalPPH -= (
-                (taxBrackets[0].upTo * taxBrackets[0].rate)
-                +
-                (taxBrackets[1].upTo * taxBrackets[1].rate)
-                +
-                (taxBrackets[2].upTo * taxBrackets[2].rate)
-                +
-                ((totalPPH - taxBrackets[2].upTo) * taxBrackets[3].rate)
-            )
-        } else {
-            totalPPH -= (
-                (taxBrackets[0].upTo * taxBrackets[0].rate)
-                +
-                (taxBrackets[1].upTo * taxBrackets[1].rate)
-                +
-                (taxBrackets[2].upTo * taxBrackets[2].rate)
-                +
-                (taxBrackets[3].upTo * taxBrackets[3].rate)
-                +
-                ((totalPPH - taxBrackets[3].upTo) * taxBrackets[4].rate)
-            )
-        }
-
-        if (e.hasNpwp = true) {
+    if (totalPPH <= 0) {
+        totalPPH
+    } else if (totalPPH <= taxBrackets[0].upTo) {
+        totalPPH -= (totalPPH * taxBrackets[0].rate)
+    } else if (totalPPH <= taxBrackets[1].upTo) {
+        totalPPH -= (
+            (taxBrackets[0].upTo * taxBrackets[0].rate)
+            +
+            ((totalPPH - taxBrackets[0].upTo) * taxBrackets[1].rate)
+        )
+    } else if (totalPPH <= taxBrackets[2].upTo) {
+        totalPPH -= (
+            (taxBrackets[0].upTo * taxBrackets[0].rate)
+            +
+            (taxBrackets[1].upTo * taxBrackets[1].rate)
+            +
+            ((totalPPH - taxBrackets[1].upTo) * taxBrackets[2].rate)
+        )
+    } else if (totalPPH <= taxBrackets[3].upTo) {
+        totalPPH -= (
+            (taxBrackets[0].upTo * taxBrackets[0].rate)
+            +
+            (taxBrackets[1].upTo * taxBrackets[1].rate)
+            +
+            (taxBrackets[2].upTo * taxBrackets[2].rate)
+            +
+            ((totalPPH - taxBrackets[2].upTo) * taxBrackets[3].rate)
+        )
+    } else {
+        totalPPH -= (
+            (taxBrackets[0].upTo * taxBrackets[0].rate)
+            +
+            (taxBrackets[1].upTo * taxBrackets[1].rate)
+            +
+            (taxBrackets[2].upTo * taxBrackets[2].rate)
+            +
+            (taxBrackets[3].upTo * taxBrackets[3].rate)
+            +
+            ((totalPPH - taxBrackets[3].upTo) * taxBrackets[4].rate)
+        )
+    }
+    
+    profile.forEach((p) => {
+        if (p.hasNpwp = true && p.employeeId === employeeId) {
             totalPPH /= 12
         } else {
             totalPPH *= 0.1
         }
     })
+
+    return totalPPH
 }
 
-const generateEmployeeSalarySlip = (employeeId) => {
+/*const generateEmployeeSalarySlip = (employeeId) => {
     return new Promise((resolve, reject) => {
         setTimeout(() => {
             if (employees.some(a => a.id === employeeId) === false) {
@@ -210,204 +195,204 @@ const generateEmployeeSalarySlip = (employeeId) => {
             )
         }, 1000)
     })
-}
+}*/
 
-const generateEmployeeData = (employeeName) => {
+const generateEmployeeData = (employeeId) => {
     return new Promise((resolve, reject) => {
         setTimeout(() => {
-            if (employees.some(a => a.name === employeeName) === false) {
+            if (employees.some(a => a.id === employeeId) === false) {
                 return reject(
-                    new Error('Employee name not found')
+                    new Error('Employee ID not found')
                 )
             }
 
-            employees.filter((a) => a.name === employeeName).forEach((a) => {
-                totalBasicSalary += a.salary
-                calculateMedical(a.id)
-                calculateBPJS(a.salary)
-                calculateTaxPPH(a.salary)
+            let attendance = attendances.find(
+                item => item.employeeId === employeeId
+            ), businessTrip = businessTrips.filter(
+                (item) => (
+                    item.employeeId === employeeId && 
+                    item.status === 'COMPLETED'
+                )
+            ), medicalClaim = medicalClaims.filter(
+                (item) => (
+                    item.employeeId === employeeId
+                    &&
+                    item.status === 'APPROVED'
+                )
+            )
+
+            employees.filter((e) => e.id === employeeId).forEach((e) => {
+                employeeName = e.name
+                basicSalary = e.salary
+                BPJS = calculateBPJS(e.salary)
+                PPH = calculateTaxPPH(employeeId, basicSalary)
+                attendanceDeduction = calculateAbsensi(attendance.alpha, attendance.hariKerja, e.salary)
+
+                departments.forEach((d) => {
+                    if (d.id === e.departmentId) {
+                        employeeDepartmentName = d.name
+                    }
+                })
 
                 employees.forEach((m) => {
-                    if (a.managerId === m.id) {
-                        employeeManager += m.name
-                    }
-                })
-
-                taxProfiles.forEach((t) => {
-                    if (t.employeeId === a.id) {
-                        employeePTKPStatus += t.ptkpStatus
-                        totalPTKP += ptkpTable[t.ptkpStatus]
-                        if (t.hasNpwp === true) {
-                            employeeNPWPOwnership += 'Ada'
-                        } else {
-                            employeeNPWPOwnership += 'Tidak Ada'
-                        }
-                    }
-                })
-
-                departments.forEach((e) => {
-                    if (a.departmentId === e.id) {
-                        employeeId += e.id
-                        employeeDepartmentName += e.name
-                    }
-                })
-
-                attendances.forEach((attendance) => {
-                    if (attendance.employeeId === a.id) {
-                        totalAlpha += attendance.alpha
-                        calculateAbsensi(attendance.alpha, attendance.hariKerja, a.salary)
-                    }
-                })
-
-                businessTrips.forEach((b) => {
-                    if (
-                        b.employeeId === a.id
-                        &&
-                        b.status === 'COMPLETED'
-                    ) {
-                        calculateBusinessTrip(
-                            countDays(b.startDate, b.endDate),
-                            b.dailyAllowance, b.transportCost, b.accommodationCost
-                        )
+                    if (m.managerId === e.managerId) {
+                        employeeManager = m.name
                     }
                 })
             })
 
+            trip = businessTrip.reduce((total, trip) => {
+                return total + calculateBusinessTrip(
+                    countDays(trip.startDate, trip.endDate),
+                    trip.dailyAllowance, trip.transportCost, trip.accommodationCost
+                )
+            }, 0)
+            medical = medicalClaim.reduce((total, m) => {
+                return total + calculateMedical(m.type, m.amount)
+            }, 0)
+            takeHomePay = (
+                basicSalary + trip + medical
+            ) - attendanceDeduction - BPJS - PPH
+
             resolve(
                 {
-                    employeeId,
+                    employeeId: employeeID + employeeId,
                     employeeName,
                     department: employeeDepartmentName,
                     employeeManager,
-                    basicSalary: Math.floor(totalBasicSalary),
-                    businessTrip: Math.floor(totalBusinessTrip),
-                    medicalReimbursement: Math.floor(totalMedical),
-                    PPh21: Math.floor(totalPPH),
-                    takeHomePay: Math.floor((
-                        totalBusinessTrip + totalMedical
-                    ) - totalAttendanceDeduction),
-                    netSalary: Math.floor(
-                        totalBasicSalary +  
-                        totalBusinessTrip +
-                        totalMedical -
-                        (totalAttendanceDeduction + totalBPJS + totalPPH) 
-                    ),
-                    totalPayroll: Math.floor(totalBasicSalary + totalBusinessTrip - (
-                        totalMedical + totalAttendanceDeduction + totalBPJS + totalPPH
-                    ))
+                    basicSalary,
+                    businessTrip: trip,
+                    medicalReimbursement: medical,
+                    PPh21: PPH,
+                    takeHomePay,
                 }
             )
         }, 1000);
     });
 }
 
-const generatePayroll = (monthYear) => {
+const generatePayroll = (employeeId, period) => {
+    if (attendances.some(a => a.period === period) === false) {
+        return 'Payroll period not found'
+    } else if (employees.some(e => e.id === employeeId) === false) {
+        return 'Employee data not found'
+    } else {
+        let attendance = attendances.find(
+            item => item.employeeId === employeeId && item.period === period
+        ), businessTrip = businessTrips.filter(
+            (item) => (
+                item.employeeId === employeeId && 
+                item.startDate.startsWith(period) &&
+                item.status === 'COMPLETED'
+            )
+        ), medicalClaim = medicalClaims.filter(
+            (item) => (
+                item.employeeId === employeeId
+                &&
+                item.status === 'APPROVED'
+            )
+        )
+
+        employees.filter((e) => e.id === employeeId).forEach((e) => {
+            employeeName = e.name
+            basicSalary = e.salary
+            BPJS = calculateBPJS(e.salary)
+            PPH = calculateTaxPPH(employeeId, basicSalary)
+            attendanceDeduction = calculateAbsensi(attendance.alpha, attendance.hariKerja, e.salary)
+        })
+
+        trip = businessTrip.reduce((total, trip) => {
+            return total + calculateBusinessTrip(
+                countDays(trip.startDate, trip.endDate),
+                trip.dailyAllowance, trip.transportCost, trip.accommodationCost
+            )
+        }, 0)
+        medical = medicalClaim.reduce((total, m) => {
+            return total + calculateMedical(m.type, m.amount)
+        }, 0)
+        netSalary = basicSalary + medical + trip - (
+            attendanceDeduction + BPJS + PPH
+        )
+    }
+
+    return {
+        employeeName,
+        basicSalary,
+        trip,
+        medical,
+        attendanceDeduction: Math.floor(attendanceDeduction),
+        BPJS,
+        PPH,
+        netSalary: Math.floor(netSalary)
+    }
+}
+
+const generatePayrollSummary = (period) => {
     return new Promise((resolve, reject) => {
         setTimeout(() => {
-            if (attendances.some(a => a.period === monthYear) === false) {
+            if (attendances.some(a => a.period === period) === false) {
                 return reject(
                     new Error('Month and year not found')
                 )
             }
 
-            attendances.filter((a) => a.period === monthYear).forEach((a) => {
-                employees.forEach((e) => {
-                    findEmployee(a.employeeId, e.id)
-                    totalBasicSalary += e.salary
-                    calculateAbsensi(a.alpha, a.hariKerja, e.salary)
-                    calculateBPJS(e.salary)
-                })
-
-                businessTrips.forEach((trip) => {
-                    if (
-                        (
-                            a.period.split('-')[0] === trip.startDate.split ('-')[0]
-                            &&
-                            a.period.split('-')[1] === trip.startDate.split ('-')[1]
+            attendances.filter((a) => a.period === period).forEach((a) => {
+                employees.forEach((e, i) => {
+                    if (findEmployee(a.employeeId, e.id) === true) {
+                        results.push(
+                            generatePayroll(e.id, period)
                         )
-                        &&
-                        (
-                            a.period.split('-')[0] === trip.endDate.split ('-')[0]
-                            &&
-                            a.period.split('-')[1] === trip.endDate.split ('-')[1]
-                        )
-                        &&
-                        trip.status === 'COMPLETED'
-                    ) {
-                        calculateBusinessTrip(
-                            countDays(trip.startDate, trip.endDate),
-                            trip.dailyAllowance, trip.transportCost, trip.accommodationCost
-                        )
+                        totalEmployee += 1
                     }
                 })
-
-                calculateMedical(a.employeeId)
-                calculateTaxPPH(totalBasicSalary)
             })
 
-            if (totalEmployee === 0) {
-                return resolve(
-                    {
-                        period: monthYear,
-                        totalEmployee
-                    }
-                )
+            for (let i = 0; i < results.length; i++) {
+                totalBasicSalary += results[i].basicSalary
+                totalBusinessTrip += results[i].trip
+                totalMedical += results[i].medical
+                totalAttendanceDeduction += results[i].attendanceDeduction
+                totalBPJS += results[i].BPJS
+                totalPPH += results[i].PPH
+                totalPayroll += results[i].netSalary
             }
 
             resolve(
                 {
-                    period: monthYear,
+                    period,
                     totalEmployee,
-                    totalBasicSalary: Math.floor(totalBasicSalary),
-                    totalBusinessTrip: Math.floor(totalBusinessTrip),
-                    totalMedical: Math.floor(totalMedical),
-                    totalAttendanceDeduction: Math.floor(totalAttendanceDeduction),
-                    totalBPJS: Math.floor(totalBPJS),
-                    totalPPH: Math.floor(totalPPH),
-                    totalPayroll: Math.floor(totalBasicSalary + 
-                        totalBusinessTrip + 
-                        totalMedical - (
-                        totalAttendanceDeduction + totalBPJS + totalPPH
-                    ))
+                    totalBasicSalary,
+                    totalBusinessTrip,
+                    totalMedical,
+                    totalAttendanceDeduction,
+                    totalBPJS,
+                    totalPPH,
+                    totalPayroll,
+                    results
                 }
             )
         }, 300);
     });
 }
 
-const generateEmployeeSalarySlipSummary = async () => {
+(async () => {
     try {
-        let summary = await Promise.all([
-            generateEmployeeSalarySlip(2)
-        ])
-        console.log(summary);
-    } catch (err) {
-        console.error('ERROR:', err.message);
-    }
-}
+        const result = await generatePayrollSummary("2026-11");
+        
+        console.log(result);
 
-const generateEmployeeDataSummary = async () => {
+    } catch (error) {
+        console.error(error.message);
+    }
+})();
+
+(async () => {
     try {
-        let summary = await Promise.all([
-            generateEmployeeData('Revalina')
-        ])
-        console.log(summary);
-    } catch (err) {
-        console.error('ERROR:', err.message);
-    }
-}
+        const result = await generateEmployeeData(2);
+        
+        console.log(result);
 
-const generatePayrollSummary = async () => {
-    try {
-        let summary = await Promise.all([
-            generatePayroll('2026-11')
-        ])
-        console.log(summary);
-    } catch (err) {
-        console.error('ERROR:', err.message);
+    } catch (error) {
+        console.error(error.message);
     }
-}
-
-generatePayrollSummary()
-generateEmployeeDataSummary()
-generateEmployeeSalarySlipSummary()
+})();
