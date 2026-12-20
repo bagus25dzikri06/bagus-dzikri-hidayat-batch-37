@@ -10,7 +10,7 @@ import {
     departments
 } from "./data.js";
 
-let basicSalary = 0, trip = 0, attendanceDeduction = 0, BPJS = 0, medical = 0, PPH = 0,
+let basicSalary = 0, alpha = 0, trip = 0, attendanceDeduction = 0, BPJS = 0, medical = 0, PPH = 0,
 takeHomePay = 0, netSalary = 0,
 totalPayroll = 0,
 employeeName = '',
@@ -21,10 +21,13 @@ totalBusinessTrip = 0,
 totalMedical = 0,
 totalAttendanceDeduction = 0,
 totalBPJS = 0,
+totalPTKP = 0,
 totalPPH = 0,
 employeeID = 'EMP-00',
 employeeDepartmentName = '',
-employeeManager = ''
+employeeManager = '',
+employeePTKPStatus = '',
+employeeNPWPOwnership = ''
 
 const countDays = (startDate, endDate) => {
     const start = new Date(startDate);
@@ -151,20 +154,20 @@ const calculateTaxPPH = (employeeId, gaji) => {
     return totalPPH
 }
 
-/*const generateEmployeeSalarySlip = (employeeId) => {
+const generateEmployeeSalarySlip = (employeeId) => {
     return new Promise((resolve, reject) => {
         setTimeout(() => {
             if (employees.some(a => a.id === employeeId) === false) {
                 return reject(
-                    new Error('Employee salary slip not found')
+                    new Error('Employee ID not found')
                 )
             }
 
             employees.filter((a) => a.id === employeeId).forEach((a) => {
-                totalBasicSalary += a.salary
+                basicSalary = a.salary
 
                 taxProfiles.forEach((t) => {
-                    if (t.employeeId === a.id) {
+                    if (t.employeeId === employeeId) {
                         employeePTKPStatus = t.ptkpStatus
                         totalPTKP = ptkpTable[employeePTKPStatus]
                         if (t.hasNpwp === true) {
@@ -176,26 +179,26 @@ const calculateTaxPPH = (employeeId, gaji) => {
                 })
 
                 attendances.forEach((attendance) => {
-                    if (attendance.employeeId === a.id) {
-                        totalAlpha += attendance.alpha
-                        calculateAbsensi(attendance.alpha, attendance.hariKerja, a.salary)
+                    if (attendance.employeeId === employeeId) {
+                        alpha = attendance.alpha
+                        attendanceDeduction = calculateAbsensi(attendance.alpha, attendance.hariKerja, a.salary)
                     }
                 })
             })
 
             resolve(
                 {
-                    basicSalary: Math.floor(totalBasicSalary),
-                    alpha: totalAlpha,
-                    attendanceDeduction: Math.floor(totalAttendanceDeduction),
+                    basicSalary,
+                    alpha,
+                    attendanceDeduction: Math.floor(attendanceDeduction),
                     statusPTKP: employeePTKPStatus,
                     kepemilikanNPWP: employeeNPWPOwnership,
                     PTKPTahunan: totalPTKP
                 }
             )
-        }, 1000)
+        }, 1700)
     })
-}*/
+}
 
 const generateEmployeeData = (employeeId) => {
     return new Promise((resolve, reject) => {
@@ -389,6 +392,17 @@ const generatePayrollSummary = (period) => {
 (async () => {
     try {
         const result = await generateEmployeeData(2);
+        
+        console.log(result);
+
+    } catch (error) {
+        console.error(error.message);
+    }
+})();
+
+(async () => {
+    try {
+        const result = await generateEmployeeSalarySlip(3);
         
         console.log(result);
 
