@@ -4,7 +4,7 @@ import { calculateTaxPPH } from "./tax.service.js";
 import { calculateBusinessTrip } from "./business-trip.service.js";
 import { calculateMedical, calculateBPJS } from "./medical.service.js";
 import { countDays } from "../utils/daysAndTimes.js";
-import { attendances, employees, businessTrips, medicalClaims, taxProfiles } from "../repository/data.js";
+import { attendances, employees, businessTrips, medicalClaims } from "../repository/data.js";
 
 let totalEmployee = 0,
 basicSalary = 0, trip = 0, attendanceDeduction = 0, BPJS = 0, medical = 0, PPH = 0,
